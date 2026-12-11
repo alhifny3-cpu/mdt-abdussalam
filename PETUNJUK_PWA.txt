@@ -1,0 +1,21 @@
+E-PRESENSI & E-RAPOR MDT ABDUSSALAM — PWA
+
+ISI PAKET
+- index.html: aplikasi utama, fitur asli dipertahankan dan ditambah dukungan PWA.
+- manifest.webmanifest: identitas, ikon, dan mode aplikasi mandiri.
+- sw.js: cache app shell dan fallback halaman saat offline. Permintaan lintas domain/API tidak dicache agar data cloud tetap aktual.
+- icons/: ikon instalasi Android.
+
+CARA DEPLOY
+1. Ekstrak ZIP.
+2. Upload SELURUH isi folder (index.html, manifest.webmanifest, sw.js, folder icons) ke satu folder hosting web.
+3. Pastikan website memakai HTTPS. PWA/service worker tidak aktif dari file:// atau HTTP biasa (kecuali localhost).
+4. Buka URL website melalui Chrome Android, tunggu beberapa detik. Gunakan tombol “Instal Aplikasi” jika muncul, atau menu Chrome (⋮) > Instal aplikasi / Tambahkan ke layar utama.
+5. Setelah terpasang, buka melalui ikon MDT Abdussalam untuk tampilan standalone tanpa address bar.
+
+CATATAN
+- Data lokal aplikasi tetap memakai penyimpanan browser/localStorage seperti versi sumber. Jangan hapus data aplikasi/browser tanpa backup JSON.
+- Koneksi Google Apps Script/Google Sheets memerlukan internet; service worker tidak menyimpan respons API/cloud.
+- Cache offline hanya menjamin app shell/halaman utama tersedia. Fitur yang membutuhkan internet, CDN eksternal, kamera, NFC, atau Google Sheets tetap bergantung pada jaringan/perangkat dan izin browser.
+- PWA bukan APK native. Instalasi membutuhkan hosting HTTPS dan browser yang mendukung.
+- Login dan backend mengikuti arsitektur file sumber; lakukan pengamanan akun dan server sebelum memakai data pribadi nyata.
