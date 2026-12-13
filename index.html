@@ -4917,7 +4917,74 @@ footer{background:var(--mdt-navy)!important}
           th, td { border: 1px solid #000; padding: 4px 6px; }
           th { background: #f1f5f9; }
         </style>
-        </head><body>${content}
+        
+<style id="simadin-layout-refinement-v1">
+/* Desktop: sidebar proporsional dan header satu baris */
+@media (min-width: 1024px) {
+  #app-sidebar {
+    width: 272px !important;
+    min-width: 272px !important;
+    flex: 0 0 272px !important;
+  }
+  header.sticky { padding: 12px 22px !important; }
+  header.sticky > div {
+    width: 100% !important;
+    max-width: none !important;
+    display: grid !important;
+    grid-template-columns: minmax(250px, 1fr) minmax(0, auto) !important;
+    align-items: center !important;
+    column-gap: 18px !important;
+  }
+  header.sticky > div > div:first-child {
+    min-width: 0 !important;
+    flex: initial !important;
+  }
+  header.sticky > div > div:last-child {
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    flex: initial !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 8px !important;
+  }
+  header.sticky > div > div:last-child > form { flex: 0 1 190px !important; }
+  #global-top-search { width: 190px !important; max-width: 100% !important; }
+  header.sticky > div > div:last-child > div { flex: 0 0 auto !important; }
+  header.sticky select { max-width: 128px !important; }
+  #user-menu-wrapper { min-width: 190px !important; max-width: 220px !important; }
+  main {
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    padding-left: 24px !important;
+    padding-right: 24px !important;
+  }
+  #view-dashboard { min-width: 0 !important; }
+  #view-dashboard > .edtech-hero-bg { padding: 26px 30px !important; }
+}
+/* Tablet dan HP: tidak ada elemen yang memaksa halaman melebar */
+@media (max-width: 1023px) {
+  #app-sidebar { width: min(286px, 86vw) !important; min-width: 0 !important; }
+  header.sticky > div { min-width: 0 !important; }
+  header.sticky > div > div:last-child { min-width: 0 !important; }
+  main { min-width: 0 !important; width: 100% !important; }
+  #view-dashboard, #view-dashboard > * { min-width: 0; }
+}
+/* Kartu dashboard lebih konsisten */
+#view-dashboard > .grid:nth-of-type(2) > div {
+  min-width: 0 !important;
+  border-radius: 16px !important;
+}
+#view-dashboard > .grid:nth-of-type(2) > div h3,
+#view-dashboard > .grid:nth-of-type(2) > div p {
+  overflow-wrap: anywhere;
+}
+</style>
+
+</head><body>${content}
 
 </body></html>
       `;
