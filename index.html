@@ -357,40 +357,6 @@ footer{background:var(--mdt-navy)!important}
 @media(max-width:420px){main{padding-left:10px!important;padding-right:10px!important}.mdt-student-panel{padding:13px!important}.mdt-student-card{padding:7px!important}.mdt-student-photo{border-radius:9px!important}}
 </style>
 
-
-  <link rel="manifest" href="./manifest.webmanifest">
-  <meta name="theme-color" content="#0b399c">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="SIMADIN">
-  <link rel="apple-touch-icon" href="./icons/icon-192.png">
-
-
-<style id="mdt-score-input-contrast">
-/* Input nilai: warna bidang dan garis dibuat jelas tanpa mengubah ukuran tabel. */
-.mdt-score-input{
-  background:#eef5ff!important;
-  color:#142b50!important;
-  border:1.5px solid #8eabd3!important;
-  border-radius:7px!important;
-  min-height:38px;
-  box-shadow:inset 0 1px 2px rgba(25,55,95,.06);
-  transition:background-color .15s,border-color .15s,box-shadow .15s;
-}
-.mdt-score-input:focus{
-  background:#fff!important;
-  border-color:#2563eb!important;
-  outline:0!important;
-  box-shadow:0 0 0 3px rgba(37,99,235,.17)!important;
-}
-.mdt-score-input:disabled{
-  background:#e5eaf2!important;
-  color:#64748b!important;
-  border-color:#cbd5e1!important;
-}
-</style>
-
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -483,9 +449,6 @@ footer{background:var(--mdt-navy)!important}
           </button>
           <button onclick="switchTab('absensi'); toggleMobileSidebar(false);" id="tab-absensi" class="nav-tab w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-[#eff5ff] hover:text-[#0b399c] transition cursor-pointer">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="calendar-check" aria-hidden="true" class="lucide lucide-calendar-check w-4 h-4 shrink-0"><path d="M8 2v3"></path><path d="M16 2v3"></path><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18"></path><path d="m9 15 2 2 4-4"></path></svg> <span>Absensi &amp; Matriks</span>
-          </button>
-          <button onclick="switchTab('rekap-absen'); toggleMobileSidebar(false);" id="tab-rekap-absen" class="nav-tab w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-[#eff5ff] hover:text-[#0b399c] transition cursor-pointer">
-            <i data-lucide="clipboard-list" class="w-4 h-4 shrink-0"></i><span>Rekap Absensi</span>
           </button>
           <button onclick="switchTab('santri'); toggleMobileSidebar(false);" id="tab-santri" class="nav-tab w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-[#eff5ff] hover:text-[#0b399c] transition cursor-pointer">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="users" aria-hidden="true" class="lucide lucide-users w-4 h-4 shrink-0"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><path d="M16 3.128a4 4 0 0 1 0 7.744"></path><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><circle cx="9" cy="7" r="4"></circle></svg> <span>Santri &amp; Kartu</span>
@@ -609,7 +572,6 @@ footer{background:var(--mdt-navy)!important}
         <section id="view-dashboard" class="space-y-6"></section>
         <section id="view-scanner" class="space-y-6 hidden"></section>
         <section id="view-absensi" class="space-y-6 hidden"></section>
-        <section id="view-rekap-absen" class="space-y-6 hidden"></section>
         <section id="view-santri" class="space-y-6 hidden"></section>
         <section id="view-nilai" class="space-y-6 hidden"></section>
         <section id="view-rapor" class="space-y-6 hidden"></section>
@@ -892,8 +854,6 @@ footer{background:var(--mdt-navy)!important}
       simClass: 'ISTIDAD',
       // Absensi & Matriks
       absensiClass: 'ISTIDAD',
-      rekapAbsenClass: 'ISTIDAD',
-      rekapAbsenMonth: _initYm,
       absensiDate: _inDefaultYear ? _initDate : '2026-12-04',
       absensiSubTab: 'INPUT', // 'INPUT' | 'MATRIKS'
       matrixOnlyActiveDates: true,
@@ -1787,7 +1747,7 @@ footer{background:var(--mdt-navy)!important}
                 </div>
                 <div>
                   <div class="text-xs font-extrabold text-slate-900">
-                    ${gasConfig.webAppUrl && gasConfig.connected ? 'Google Sheets Terhubung' : 'Mode Penyimpanan Lokal'}
+                    ${gasConfig.webAppUrl && gasConfig.connected ? 'Google Drive Terhubung' : 'Mode Penyimpanan Lokal'}
                   </div>
                   <p class="text-[11px] text-slate-600 mt-0.5 leading-snug">
                     ${gasConfig.lastSyncTime ? 'Terakhir sinkron: ' + gasConfig.lastSyncTime : 'Hubungkan Google Apps Script untuk backup cloud otomatis.'}
@@ -2287,72 +2247,6 @@ footer{background:var(--mdt-navy)!important}
     // =========================================================================
     // 10. TAB 3: ABSENSI HARIAN & MATRIKS BULANAN
     // =========================================================================
-
-    // =========================================================================
-    // REKAP ABSENSI PER KELAS DAN BULAN
-    // =========================================================================
-    function renderRekapAbsenView() {
-      const container = document.getElementById('view-rekap-absen');
-      const classKeys = Object.keys(appData);
-      if (!classKeys.length) { container.innerHTML = '<div class="bg-white rounded-2xl p-6">Belum ada data kelas.</div>'; return; }
-      if (!state.rekapAbsenClass || !appData[state.rekapAbsenClass]) state.rekapAbsenClass = classKeys[0];
-      const cls = appData[state.rekapAbsenClass];
-      const month = state.rekapAbsenMonth || state.selectedMonth;
-      const stats = getClassAttendanceStats(state.rekapAbsenClass, month);
-      const rows = cls.students.map(st => ({ student: st, stat: getStudentAttendanceStats(st, month) }));
-      const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-      container.innerHTML = `
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-5">
-          <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-slate-200 pb-4">
-            <div><h2 class="text-lg font-extrabold text-slate-900 flex items-center gap-2"><i data-lucide="clipboard-list" class="w-5 h-5 text-blue-700"></i> Rekap Absensi</h2>
-            <p class="text-xs text-slate-500 mt-1">Ringkasan kehadiran santri berdasarkan kelas dan bulan.</p></div>
-            <div class="flex flex-wrap gap-2">
-              <select aria-label="Pilih kelas" onchange="state.rekapAbsenClass=this.value; renderRekapAbsenView(); lucide.createIcons();" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800">
-                ${classKeys.map(k => `<option value="${esc(k)}" ${state.rekapAbsenClass===k?'selected':''}>${esc(k)}</option>`).join('')}
-              </select>
-              <input aria-label="Pilih bulan rekap" type="month" value="${esc(month)}" onchange="state.rekapAbsenMonth=this.value; renderRekapAbsenView(); lucide.createIcons();" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800">
-              <button onclick="exportRekapAbsenCSV()" class="inline-flex items-center gap-2 bg-[#0b399c] hover:bg-blue-800 text-white rounded-xl px-3 py-2 text-xs font-bold"><i data-lucide="download" class="w-4 h-4"></i> Unduh CSV</button>
-            </div>
-          </div>
-          <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
-            <div class="rounded-xl bg-blue-50 border border-blue-100 p-3"><div class="text-[11px] font-bold text-blue-700">Jumlah Santri</div><div class="text-2xl font-extrabold text-blue-950">${stats.studentCount}</div></div>
-            <div class="rounded-xl bg-emerald-50 border border-emerald-100 p-3"><div class="text-[11px] font-bold text-emerald-700">Hadir</div><div class="text-2xl font-extrabold text-emerald-950">${stats.H}</div></div>
-            <div class="rounded-xl bg-sky-50 border border-sky-100 p-3"><div class="text-[11px] font-bold text-sky-700">Izin</div><div class="text-2xl font-extrabold text-sky-950">${stats.I}</div></div>
-            <div class="rounded-xl bg-amber-50 border border-amber-100 p-3"><div class="text-[11px] font-bold text-amber-700">Sakit</div><div class="text-2xl font-extrabold text-amber-950">${stats.S}</div></div>
-            <div class="rounded-xl bg-rose-50 border border-rose-100 p-3"><div class="text-[11px] font-bold text-rose-700">Alpa</div><div class="text-2xl font-extrabold text-rose-950">${stats.A}</div></div>
-          </div>
-          <div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs text-slate-600">Total catatan: <b>${stats.totalRecorded}</b> • Persentase hadir: <b>${stats.pct===null?'—':stats.pct.toFixed(1)+'%'}</b></div><div class="text-[11px] text-slate-500">Perhitungan mengikuti tanggal masuk dan catatan H/I/S/A.</div></div>
-          <div class="overflow-x-auto border border-slate-200 rounded-xl">
-            <table class="w-full text-xs border-collapse">
-              <thead class="bg-[#0b399c] text-white"><tr>
-                <th class="px-3 py-3 text-center">No</th><th class="px-3 py-3 text-left min-w-[190px]">Nama Santri</th>
-                <th class="px-3 py-3 text-center">Hadir</th><th class="px-3 py-3 text-center">Izin</th><th class="px-3 py-3 text-center">Sakit</th><th class="px-3 py-3 text-center">Alpa</th><th class="px-3 py-3 text-center">Total</th><th class="px-3 py-3 text-center">Hadir %</th><th class="px-3 py-3 text-center">Predikat</th>
-              </tr></thead>
-              <tbody class="divide-y divide-slate-100">${rows.map(({student:st,stat},idx)=>`
-                <tr class="hover:bg-blue-50/50"><td class="px-3 py-2.5 text-center">${idx+1}</td><td class="px-3 py-2.5 font-bold text-slate-800">${esc(st.name)}</td>
-                <td class="px-3 py-2.5 text-center font-bold text-emerald-700">${stat.H}</td><td class="px-3 py-2.5 text-center text-sky-700">${stat.I}</td><td class="px-3 py-2.5 text-center text-amber-700">${stat.S}</td><td class="px-3 py-2.5 text-center font-bold text-rose-700">${stat.A}</td><td class="px-3 py-2.5 text-center font-bold">${stat.totalRecorded}</td><td class="px-3 py-2.5 text-center font-bold">${stat.pct===null?'—':stat.pct.toFixed(1)+'%'}</td><td class="px-3 py-2.5 text-center"><span class="px-2 py-1 rounded-lg bg-slate-100 font-bold">${stat.disciplineGrade}</span></td></tr>
-              `).join('')}</tbody>
-            </table>
-          </div>
-        </div>`;
-    }
-
-    function exportRekapAbsenCSV() {
-      const classKey = state.rekapAbsenClass;
-      const month = state.rekapAbsenMonth || state.selectedMonth;
-      const cls = appData[classKey];
-      if (!cls) return;
-      const quote = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
-      const rows = [['No','ID','NIS','Nama Santri','Kelas','Hadir','Izin','Sakit','Alpa','Total Catatan','Persentase Hadir','Predikat']];
-      cls.students.forEach((st,idx) => {
-        const a = getStudentAttendanceStats(st, month);
-        rows.push([idx+1,st.id,st.nis,st.name,classKey,a.H,a.I,a.S,a.A,a.totalRecorded,a.pct===null?'':a.pct.toFixed(1)+'%',a.disciplineGrade]);
-      });
-      const blob = new Blob(['\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\n')],{type:'text/csv;charset=utf-8;'});
-      const url=URL.createObjectURL(blob); const link=document.createElement('a');
-      link.href=url; link.download=`REKAP_ABSENSI_${classKey}_${month}.csv`; link.click(); URL.revokeObjectURL(url);
-    }
-
     function renderAbsensiView() {
       const container = document.getElementById('view-absensi');
       if (!appData[state.absensiClass]) state.absensiClass = Object.keys(appData)[0];
@@ -4257,7 +4151,7 @@ footer{background:var(--mdt-navy)!important}
                         const val = rep.scores[sub.id] !== undefined ? rep.scores[sub.id] : '';
                         return `
                           <td class="p-1 text-center border-r border-slate-100">
-                            <input type="number" min="0" max="100" value="${val}" onchange="updateStudentScore('${st.id}', '${sub.id}', this.value)" class="mdt-score-input w-14 text-center py-1 px-1 rounded border font-bold" />
+                            <input type="number" min="0" max="100" value="${val}" onchange="updateStudentScore('${st.id}', '${sub.id}', this.value)" class="w-14 text-center py-1 px-1 rounded border border-slate-200 focus:border-emerald-600 focus:outline-none font-bold text-slate-800" />
                           </td>
                         `;
                       }).join('')}
@@ -4694,8 +4588,8 @@ footer{background:var(--mdt-navy)!important}
           <!-- KOP SURAT RESMI -->
           <div class="pb-3 mb-4 flex items-center justify-between gap-3" style="border-bottom: 4px double ${themeStyles.accentHex};">
             ${rCfg.logoLeftUrl
-              ? `<img src="${rCfg.logoLeftUrl}" class="w-24 h-24 object-contain shrink-0" style="max-width:24mm;max-height:24mm;" />`
-              : `<div class="w-24 h-24 rounded-full border-2 flex items-center justify-center shrink-0" style="border-color: ${themeStyles.accentHex}; color: ${themeStyles.kopText};">
+              ? `<img src="${rCfg.logoLeftUrl}" class="w-14 h-14 object-contain shrink-0" />`
+              : `<div class="w-14 h-14 rounded-full border-2 flex items-center justify-center shrink-0" style="border-color: ${themeStyles.accentHex}; color: ${themeStyles.kopText};">
                    <span class="font-arabic text-3xl font-bold">م</span>
                  </div>`}
             <div class="text-center flex-1" style="color: ${themeStyles.kopText};">
@@ -4704,7 +4598,7 @@ footer{background:var(--mdt-navy)!important}
               <h1 class="text-lg font-extrabold uppercase tracking-wide leading-tight">${schoolConfig.madrasah}</h1>
               <p class="text-[10px] mt-0.5 text-black">${schoolConfig.alamat}</p>
             </div>
-            <div class="w-24 shrink-0"></div>
+            <div class="w-14 shrink-0"></div>
           </div>
 
           <div class="text-center mb-3">
@@ -4917,136 +4811,7 @@ footer{background:var(--mdt-navy)!important}
           th, td { border: 1px solid #000; padding: 4px 6px; }
           th { background: #f1f5f9; }
         </style>
-        
-<style id="simadin-layout-refinement-v1">
-/* Desktop: sidebar proporsional dan header satu baris */
-@media (min-width: 1024px) {
-  #app-sidebar {
-    width: 272px !important;
-    min-width: 272px !important;
-    flex: 0 0 272px !important;
-  }
-  header.sticky { padding: 12px 22px !important; }
-  header.sticky > div {
-    width: 100% !important;
-    max-width: none !important;
-    display: grid !important;
-    grid-template-columns: minmax(250px, 1fr) minmax(0, auto) !important;
-    align-items: center !important;
-    column-gap: 18px !important;
-  }
-  header.sticky > div > div:first-child {
-    min-width: 0 !important;
-    flex: initial !important;
-  }
-  header.sticky > div > div:last-child {
-    width: auto !important;
-    max-width: none !important;
-    min-width: 0 !important;
-    flex: initial !important;
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    align-items: center !important;
-    justify-content: flex-end !important;
-    gap: 8px !important;
-  }
-  header.sticky > div > div:last-child > form { flex: 0 1 190px !important; }
-  #global-top-search { width: 190px !important; max-width: 100% !important; }
-  header.sticky > div > div:last-child > div { flex: 0 0 auto !important; }
-  header.sticky select { max-width: 128px !important; }
-  #user-menu-wrapper { min-width: 190px !important; max-width: 220px !important; }
-  main {
-    width: 100% !important;
-    max-width: none !important;
-    min-width: 0 !important;
-    padding-left: 24px !important;
-    padding-right: 24px !important;
-  }
-  #view-dashboard { min-width: 0 !important; }
-  #view-dashboard > .edtech-hero-bg { padding: 26px 30px !important; }
-}
-/* Tablet dan HP: tidak ada elemen yang memaksa halaman melebar */
-@media (max-width: 1023px) {
-  #app-sidebar { width: min(286px, 86vw) !important; min-width: 0 !important; }
-  header.sticky > div { min-width: 0 !important; }
-  header.sticky > div > div:last-child { min-width: 0 !important; }
-  main { min-width: 0 !important; width: 100% !important; }
-  #view-dashboard, #view-dashboard > * { min-width: 0; }
-}
-/* Kartu dashboard lebih konsisten */
-#view-dashboard > .grid:nth-of-type(2) > div {
-  min-width: 0 !important;
-  border-radius: 16px !important;
-}
-#view-dashboard > .grid:nth-of-type(2) > div h3,
-#view-dashboard > .grid:nth-of-type(2) > div p {
-  overflow-wrap: anywhere;
-}
-</style>
-
-
-<style id="simadin-sidebar-brand-fix">
-/* Logo dan identitas madrasah: tampil utuh, tidak terpotong */
-#app-sidebar .border-b.border-slate-100 > div:first-child{
-  min-width:0!important;
-  width:100%!important;
-  align-items:center!important;
-  gap:12px!important;
-}
-#sidebar-app-logo{
-  width:56px!important;
-  height:56px!important;
-  min-width:56px!important;
-  flex:0 0 56px!important;
-  border-radius:14px!important;
-  background:#fff!important;
-  padding:3px!important;
-  overflow:hidden!important;
-  box-shadow:0 2px 8px rgba(0,0,0,.16)!important;
-}
-#sidebar-app-logo img{
-  display:block!important;
-  width:100%!important;
-  height:100%!important;
-  object-fit:contain!important;
-  object-position:center!important;
-  padding:0!important;
-  background:#fff!important;
-  border-radius:10px!important;
-}
-#app-sidebar #sidebar-madrasah-short{
-  display:block!important;
-  min-width:0!important;
-  max-width:100%!important;
-  white-space:normal!important;
-  overflow:visible!important;
-  text-overflow:clip!important;
-  overflow-wrap:anywhere!important;
-  line-height:1.2!important;
-  font-size:14px!important;
-}
-#app-sidebar .border-b.border-slate-100 > div:first-child > div:last-child{
-  min-width:0!important;
-  flex:1 1 auto!important;
-  overflow:visible!important;
-}
-#app-sidebar .border-b.border-slate-100 > div:first-child > div:last-child > div:last-child{
-  display:block!important;
-  white-space:normal!important;
-  overflow:visible!important;
-  text-overflow:clip!important;
-  overflow-wrap:anywhere!important;
-  line-height:1.25!important;
-  font-size:11px!important;
-}
-@media(min-width:1024px){
-  #app-sidebar{width:300px!important;min-width:300px!important;flex-basis:300px!important}
-}
-</style>
-
-</head><body>${content}
-
-</body></html>
+        </head><body>${content}</body></html>
       `;
       const blob = new Blob(['\ufeff', htmlDoc], { type: 'application/msword' });
       const url = URL.createObjectURL(blob);
@@ -5059,307 +4824,213 @@ footer{background:var(--mdt-navy)!important}
     }
 
     // =========================================================================
-    // 14. TAB 7: GOOGLE APPS SCRIPT (5-SHEET CLOUD ENGINE) & BACKUP
+    // 14. TAB 7: GOOGLE APPS SCRIPT (GOOGLE DRIVE JSON STORAGE ENGINE) & BACKUP
     // =========================================================================
     const FULL_GAS_SCRIPT = `/**
- * ============================================================================
- * BACKEND GOOGLE APPS SCRIPT (Code.gs) — E-PRESENSI & E-RAPOR MDT ABDUSSALAM
- * ============================================================================
- * Otomatis membuat 5 Sheet Database Jangka Panjang:
- * 1. MASTER_SANTRI  (Data Induk Santri, NIS, ID Barcode, UID NFC, Biodata)
- * 2. LOG_PRESENSI   (Absensi KBM Harian Lintas Bulan & Tahun)
- * 3. LOG_UJIAN      (Presensi Ujian Semester UTS / UAS per Mata Pelajaran)
- * 4. NILAI_RAPOR    (Rekap Nilai Akademik, Kepribadian & Catatan Rapor)
- * 5. PENGATURAN     (Identitas Madrasah & Wali Kelas)
+ * SIMADIN — Google Drive Storage API
+ * Replaces the previous Google Drive backend.
+ * Data is stored as JSON in a dedicated Google Drive folder.
  */
-
-function setupAllSheets() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-
-  const schemas = [
-    { name: 'MASTER_SANTRI', color: '#064e3b', headers: ['ID_BARCODE', 'NIS', 'NFC_UID', 'KELAS', 'NO_ABSEN', 'NAMA_SANTRI', 'JK', 'WALI', 'TGL_MASUK', 'ALAMAT', 'UPDATED_AT', 'TTL', 'STATUS'] },
-    { name: 'LOG_PRESENSI', color: '#047857', headers: ['TANGGAL', 'BULAN_TAHUN', 'ID_BARCODE', 'NAMA_SANTRI', 'KELAS', 'STATUS', 'METODE', 'WAKTU', 'SERVER_TS'] },
-    { name: 'LOG_UJIAN', color: '#b45309', headers: ['TAHUN_AJARAN', 'SEMESTER', 'JENIS_UJIAN', 'MATA_PELAJARAN', 'TANGGAL', 'ID_BARCODE', 'NAMA_SANTRI', 'KELAS', 'STATUS', 'METODE', 'WAKTU'] },
-    { name: 'NILAI_RAPOR', color: '#0369a1', headers: ['PERIODE', 'KELAS', 'ID_BARCODE', 'NIS', 'NAMA_SANTRI', 'JSON_NILAI', 'KEPRIBADIAN', 'CATATAN', 'KEPUTUSAN', 'UPDATED_AT'] },
-    { name: 'PENGATURAN', color: '#334155', headers: ['KUNCI', 'NILAI'] }
-  ];
-
-  schemas.forEach(function(sc) {
-    let sh = ss.getSheetByName(sc.name);
-    if (!sh) {
-      sh = ss.insertSheet(sc.name);
-      sh.appendRow(sc.headers);
-      sh.getRange(1, 1, 1, sc.headers.length).setFontWeight('bold').setBackground(sc.color).setFontColor('#ffffff');
-      sh.setFrozenRows(1);
-    }
-  });
-  return ss;
-}
+const SIMADIN_CFG = {
+  ROOT_FOLDER: 'SIMADIN_DATA',
+  DATA_FILE: 'simadin_database.json',
+  BACKUP_FOLDER: 'BACKUP',
+  BACKUP_LIMIT: 20,
+  VERSION: 1
+};
 
 function doGet(e) {
-  const ss = setupAllSheets();
-  const action = (e && e.parameter && e.parameter.action) ? e.parameter.action : 'ping';
-
-  if (action === 'ping') {
-    return jsonOut({ status: 'ok', spreadsheetName: ss.getName(), time: new Date().toISOString() });
+  try {
+    const action = (e && e.parameter && e.parameter.action) || 'ping';
+    const ctx = getDriveContext_();
+    const db = readDatabase_(ctx);
+    if (action === 'ping') {
+      return jsonOut_({status:'ok', spreadsheetName:'Google Drive — SIMADIN', storage:'Google Drive', folderName:SIMADIN_CFG.ROOT_FOLDER, revision:db.revision || 0, time:new Date().toISOString()});
+    }
+    if (action === 'pull') return jsonOut_(buildPullResponse_(db));
+    if (action === 'pull_settings') return jsonOut_({status:'ok', settings:db.settings || {}, revision:db.revision || 0});
+    return jsonOut_({status:'error', message:'Action GET tidak valid'});
+  } catch (err) {
+    return jsonOut_({status:'error', message:String(err && err.message || err)});
   }
-
-  if (action === 'pull') {
-    const sMaster = ss.getSheetByName('MASTER_SANTRI').getDataRange().getValues();
-    const sLog = ss.getSheetByName('LOG_PRESENSI').getDataRange().getValues();
-    const sUjian = ss.getSheetByName('LOG_UJIAN').getDataRange().getValues();
-    const sRapor = ss.getSheetByName('NILAI_RAPOR').getDataRange().getValues();
-
-    const students = [];
-    for (let i = 1; i < sMaster.length; i++) {
-      const r = sMaster[i];
-      if (!r[0]) continue;
-      students.push({
-        id: String(r[0]), nis: String(r[1] || ''), nfc_uid: String(r[2] || ''),
-        classKey: String(r[3]), no: Number(r[4]), name: String(r[5]),
-        gender: String(r[6] || 'L'), wali: String(r[7] || ''),
-        tglMasuk: formatIsoDate(r[8]), alamat: String(r[9] || ''),
-        ttl: String(r[11] || ''), status: String(r[12] || 'Aktif')
-      });
-    }
-
-    const logs = [];
-    for (let j = 1; j < sLog.length; j++) {
-      const lr = sLog[j];
-      if (!lr[0] || !lr[2]) continue;
-      logs.push({ date: formatIsoDate(lr[0]), id: String(lr[2]), status: String(lr[5]), method: String(lr[6] || 'Cloud'), time: String(lr[7] || '') });
-    }
-
-    const rapors = [];
-    for (let k = 1; k < sRapor.length; k++) {
-      const rr = sRapor[k];
-      if (!rr[0] || !rr[2]) continue;
-      rapors.push({
-        period: String(rr[0]), id: String(rr[2]),
-        scores: safeJsonParse(rr[5], {}),
-        personality: safeJsonParse(rr[6], {"kelakuan":"B","kerajinan":"B","kerapihan":"B"}),
-        note: String(rr[7] || ''), decision: String(rr[8] || 'NAIK')
-      });
-    }
-
-    const examLogs = [];
-    for (let u = 1; u < sUjian.length; u++) {
-      const ur = sUjian[u];
-      if (!ur[5]) continue;
-      examLogs.push({
-        year: String(ur[0]), semester: String(ur[1]), examType: String(ur[2]),
-        subject: String(ur[3]), date: formatIsoDate(ur[4]), id: String(ur[5]),
-        name: String(ur[6]), classKey: String(ur[7]), status: String(ur[8]),
-        method: String(ur[9] || 'Cloud'), time: String(ur[10] || '')
-      });
-    }
-
-    const settings = readSettingsMap(ss);
-    return jsonOut({ status: 'ok', students: students, logs: logs, examLogs: examLogs, rapors: rapors, settings: settings });
-  }
-
-  if (action === 'pull_settings') {
-    return jsonOut({ status: 'ok', settings: readSettingsMap(ss) });
-  }
-
-  return jsonOut({ status: 'error', message: 'Action GET tidak valid' });
 }
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(15000)) {
-    return jsonOut({ status: 'error', message: 'Server sedang sibuk memproses antrean. Silakan coba lagi.' });
-  }
-  const ss = setupAllSheets();
+  if (!lock.tryLock(20000)) return jsonOut_({status:'error', message:'Penyimpanan sedang sibuk. Silakan ulangi.'});
   try {
-    const payload = JSON.parse(e.postData.contents);
+    const payload = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const action = payload.action;
-    const nowIso = new Date().toISOString();
-
-    if (action === 'scan_kbm') {
-      const sh = ss.getSheetByName('LOG_PRESENSI');
-      const r = payload.record;
-      upsertUniqueRecord(sh, [r.date, r.date.substring(0, 7), r.id, r.name, r.classKey, r.status, r.method, r.time, nowIso], function(row) {
-        return formatIsoDate(row[0]) === String(r.date) && String(row[2]) === String(r.id);
-      });
-      return jsonOut({ status: 'ok' });
-    }
-
-    if (action === 'scan_ujian') {
-      const sh = ss.getSheetByName('LOG_UJIAN');
-      const r = payload.record;
-      upsertUniqueRecord(sh, [r.year, r.semester, r.examType, r.subject, r.date, r.id, r.name, r.classKey, r.status, r.method, r.time], function(row) {
-        return String(row[0]) === String(r.year) && String(row[1]) === String(r.semester) && String(row[2]) === String(r.examType) && String(row[3]) === String(r.subject) && formatIsoDate(row[4]) === String(r.date) && String(row[5]) === String(r.id);
-      });
-      return jsonOut({ status: 'ok' });
-    }
+    const ctx = getDriveContext_();
+    const db = readDatabase_(ctx);
+    let result;
 
     if (action === 'sync_all') {
-      const sMaster = ss.getSheetByName('MASTER_SANTRI');
-      const sLog = ss.getSheetByName('LOG_PRESENSI');
-      const sRapor = ss.getSheetByName('NILAI_RAPOR');
-
-      const masterRows = [];
-      const logRows = [];
-      const raporRows = [];
-      const db = payload.data;
-
-      Object.keys(db).forEach(function(classKey) {
-        db[classKey].students.forEach(function(st) {
-          masterRows.push([st.id, st.nis || '', st.nfc_uid || '', classKey, st.no, st.name, st.gender || 'L', st.wali || '', st.tglMasuk || '', st.alamat || '', nowIso, st.ttl || '', st.status || 'Aktif']);
-          Object.keys(st.attendance || {}).forEach(function(dt) {
-            const val = st.attendance[dt];
-            if (val) {
-              const m = (st.meta && st.meta[dt]) || {};
-              logRows.push([dt, dt.substring(0, 7), st.id, st.name, classKey, val, m.method || 'Manual', m.time || '-', nowIso]);
-            }
-          });
-          Object.keys(st.rapor || {}).forEach(function(pKey) {
-            const rp = st.rapor[pKey];
-            raporRows.push([pKey, classKey, st.id, st.nis || '', st.name, JSON.stringify(rp.scores || {}), JSON.stringify(rp.personality || {}), rp.note || '', rp.decision || 'NAIK', nowIso]);
-          });
-        });
-      });
-
-      const sUjian = ss.getSheetByName('LOG_UJIAN');
-      const ujianRows = [];
-      Object.keys(db).forEach(function(classKey) {
-        db[classKey].students.forEach(function(st) {
-          (st.examLogs || []).forEach(function(ex) {
-            ujianRows.push([ex.year, ex.semester, ex.examType, ex.subject, ex.date, st.id, st.name, classKey, ex.status, ex.method || 'Manual', ex.time || '-']);
-          });
-        });
-      });
-
-      writeCleanSheet(sMaster, ['ID_BARCODE', 'NIS', 'NFC_UID', 'KELAS', 'NO_ABSEN', 'NAMA_SANTRI', 'JK', 'WALI', 'TGL_MASUK', 'ALAMAT', 'UPDATED_AT', 'TTL', 'STATUS'], '#064e3b', masterRows);
-      writeCleanSheet(sLog, ['TANGGAL', 'BULAN_TAHUN', 'ID_BARCODE', 'NAMA_SANTRI', 'KELAS', 'STATUS', 'METODE', 'WAKTU', 'SERVER_TS'], '#047857', logRows);
-      writeCleanSheet(sUjian, ['TAHUN_AJARAN', 'SEMESTER', 'JENIS_UJIAN', 'MATA_PELAJARAN', 'TANGGAL', 'ID_BARCODE', 'NAMA_SANTRI', 'KELAS', 'STATUS', 'METODE', 'WAKTU'], '#b45309', ujianRows);
-      writeCleanSheet(sRapor, ['PERIODE', 'KELAS', 'ID_BARCODE', 'NIS', 'NAMA_SANTRI', 'JSON_NILAI', 'KEPRIBADIAN', 'CATATAN', 'KEPUTUSAN', 'UPDATED_AT'], '#0369a1', raporRows);
-      if (payload.settings) writeSettingsMap(ss, payload.settings);
-
-      return jsonOut({ status: 'ok', students: masterRows.length, logs: logRows.length, examLogs: ujianRows.length, rapors: raporRows.length });
+      if (!payload.data || typeof payload.data !== 'object' || !Object.keys(payload.data).length) {
+        throw new Error('Data kosong atau format database tidak valid. Data Drive tidak diubah.');
+      }
+      db.data = mergeDatabase_(db.data || {}, payload.data);
+      db.settings = Object.assign({}, db.settings || {}, payload.settings || {});
+      result = {status:'ok', students:countStudents_(db.data), logs:countLogs_(db.data), examLogs:countExamLogs_(db.data), rapors:countRapors_(db.data), revision:(db.revision || 0) + 1};
+    } else if (action === 'sync_class') {
+      const key = String(payload.classKey || '').trim();
+      if (!key || !Array.isArray(payload.students)) throw new Error('Kelas atau daftar santri tidak valid.');
+      const incoming = {}; incoming[key] = {code:(db.data[key] && db.data[key].code) || key, title:(db.data[key] && db.data[key].title) || key, students:payload.students};
+      db.data = mergeDatabase_(db.data || {}, incoming);
+      result = {status:'ok', classKey:key, students:(db.data[key].students || []).length, revision:(db.revision || 0) + 1};
+    } else if (action === 'scan_kbm') {
+      const r = payload.record || {};
+      const student = findStudent_(db.data, r.id, r.classKey);
+      if (!student) throw new Error('Santri tidak ditemukan untuk transaksi presensi: ' + String(r.id || ''));
+      student.attendance = student.attendance || {}; student.meta = student.meta || {};
+      student.attendance[String(r.date)] = r.status;
+      student.meta[String(r.date)] = {method:r.method || 'Cloud', time:r.time || '-', status:r.status};
+      result = {status:'ok', action:action, revision:(db.revision || 0) + 1};
+    } else if (action === 'scan_ujian') {
+      const r = payload.record || {};
+      const student = findStudent_(db.data, r.id, r.classKey);
+      if (!student) throw new Error('Santri tidak ditemukan untuk transaksi ujian: ' + String(r.id || ''));
+      student.examLogs = student.examLogs || [];
+      const key = [r.year,r.semester,r.examType,r.subject,r.date,r.id].map(String).join('|');
+      const idx = student.examLogs.findIndex(x => [x.year,x.semester,x.examType,x.subject,x.date,student.id].map(String).join('|') === key);
+      const item = {year:r.year, semester:r.semester, examType:r.examType, subject:r.subject, date:r.date, id:r.id, name:r.name || student.name, classKey:r.classKey, status:r.status, method:r.method || 'Cloud', time:r.time || '-'};
+      if (idx >= 0) student.examLogs[idx] = item; else student.examLogs.push(item);
+      result = {status:'ok', action:action, revision:(db.revision || 0) + 1};
+    } else if (action === 'sync_settings') {
+      db.settings = Object.assign({}, db.settings || {}, payload.settings || {});
+      result = {status:'ok', revision:(db.revision || 0) + 1};
+    } else {
+      throw new Error('Action POST tidak dikenal: ' + String(action || '(kosong)'));
     }
 
-    if (action === 'sync_settings') {
-      writeSettingsMap(ss, payload.settings || {});
-      return jsonOut({ status: 'ok' });
-    }
-
-    if (action === 'sync_class') {
-      const targetClass = payload.classKey;
-      const clsStudents = payload.students || [];
-      upsertClassRows(ss.getSheetByName('MASTER_SANTRI'), 3, targetClass, clsStudents.map(function(st) {
-        return [st.id, st.nis || '', st.nfc_uid || '', targetClass, st.no, st.name, st.gender || 'L', st.wali || '', st.tglMasuk || '', st.alamat || '', nowIso, st.ttl || '', st.status || 'Aktif'];
-      }));
-      const cLogs = [];
-      const cUjian = [];
-      const cRapors = [];
-      clsStudents.forEach(function(st) {
-        Object.keys(st.attendance || {}).forEach(function(dt) {
-          if (st.attendance[dt]) {
-            const m = (st.meta && st.meta[dt]) || {};
-            cLogs.push([dt, dt.substring(0, 7), st.id, st.name, targetClass, st.attendance[dt], m.method || 'Manual', m.time || '-', nowIso]);
-          }
-        });
-        (st.examLogs || []).forEach(function(ex) {
-          cUjian.push([ex.year, ex.semester, ex.examType, ex.subject, ex.date, st.id, st.name, targetClass, ex.status, ex.method || 'Manual', ex.time || '-']);
-        });
-        Object.keys(st.rapor || {}).forEach(function(pKey) {
-          const rp = st.rapor[pKey];
-          cRapors.push([pKey, targetClass, st.id, st.nis || '', st.name, JSON.stringify(rp.scores || {}), JSON.stringify(rp.personality || {}), rp.note || '', rp.decision || 'NAIK', nowIso]);
-        });
-      });
-      upsertClassRows(ss.getSheetByName('LOG_PRESENSI'), 4, targetClass, cLogs);
-      upsertClassRows(ss.getSheetByName('LOG_UJIAN'), 7, targetClass, cUjian);
-      upsertClassRows(ss.getSheetByName('NILAI_RAPOR'), 1, targetClass, cRapors);
-      return jsonOut({ status: 'ok', classKey: targetClass, students: clsStudents.length });
-    }
-
-    return jsonOut({ status: 'error', message: 'Action POST tidak dikenal' });
+    db.schemaVersion = SIMADIN_CFG.VERSION;
+    db.revision = (db.revision || 0) + 1;
+    db.updatedAt = new Date().toISOString();
+    writeDatabase_(ctx, db);
+    return jsonOut_(result);
   } catch (err) {
-    return jsonOut({ status: 'error', message: err.toString() });
+    return jsonOut_({status:'error', message:String(err && err.message || err)});
   } finally {
     lock.releaseLock();
   }
 }
 
-// Idempotensi: transaksi dengan kunci yang sama memperbarui baris lama, bukan menggandakan.
-function upsertUniqueRecord(sheet, newRow, matcher) {
-  const values = sheet.getDataRange().getValues();
-  for (let i = 1; i < values.length; i++) {
-    if (matcher(values[i])) {
-      sheet.getRange(i + 1, 1, 1, newRow.length).setValues([newRow]);
-      return 'updated';
-    }
+function getDriveContext_() {
+  const props = PropertiesService.getScriptProperties();
+  let folderId = props.getProperty('SIMADIN_ROOT_FOLDER_ID');
+  let root;
+  if (folderId) {
+    try { root = DriveApp.getFolderById(folderId); root.getName(); } catch (e) { root = null; }
   }
-  sheet.appendRow(newRow);
-  return 'inserted';
+  if (!root) {
+    const it = DriveApp.getFoldersByName(SIMADIN_CFG.ROOT_FOLDER);
+    root = it.hasNext() ? it.next() : DriveApp.createFolder(SIMADIN_CFG.ROOT_FOLDER);
+    props.setProperty('SIMADIN_ROOT_FOLDER_ID', root.getId());
+  }
+  let backup;
+  const bit = root.getFoldersByName(SIMADIN_CFG.BACKUP_FOLDER);
+  backup = bit.hasNext() ? bit.next() : root.createFolder(SIMADIN_CFG.BACKUP_FOLDER);
+  return {root:root, backup:backup};
 }
 
-function upsertClassRows(sheet, classColIdx, targetClass, newRows) {
-  const vals = sheet.getDataRange().getValues();
-  const header = vals[0] || [];
-  const width = Math.max(header.length, (newRows[0] && newRows[0].length) || 0);
-  const kept = vals.slice(1).filter(function(r) { return String(r[classColIdx]) !== String(targetClass); });
-  const combined = kept.concat(newRows).map(function(row) {
-    const copy = row.slice(0, width);
-    while (copy.length < width) copy.push('');
-    return copy;
+function readDatabase_(ctx) {
+  const it = ctx.root.getFilesByName(SIMADIN_CFG.DATA_FILE);
+  if (!it.hasNext()) return {schemaVersion:SIMADIN_CFG.VERSION, revision:0, updatedAt:null, data:{}, settings:{}};
+  const file = it.next();
+  const parsed = JSON.parse(file.getBlob().getDataAsString('UTF-8'));
+  if (!parsed || typeof parsed !== 'object') throw new Error('File database Drive rusak atau formatnya tidak valid.');
+  parsed.data = parsed.data || {}; parsed.settings = parsed.settings || {}; parsed.revision = Number(parsed.revision || 0);
+  return parsed;
+}
+
+function writeDatabase_(ctx, db) {
+  const it = ctx.root.getFilesByName(SIMADIN_CFG.DATA_FILE);
+  const old = it.hasNext() ? it.next() : null;
+  if (old) {
+    const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd_HHmmss');
+    old.makeCopy('simadin_database_' + stamp + '.json', ctx.backup);
+  }
+  const content = JSON.stringify(db);
+  if (old) old.setContent(content); else ctx.root.createFile(SIMADIN_CFG.DATA_FILE, content, MimeType.PLAIN_TEXT);
+  pruneBackups_(ctx.backup);
+}
+
+function pruneBackups_(folder) {
+  const files = []; const it = folder.getFiles();
+  while (it.hasNext()) files.push(it.next());
+  files.sort((a,b) => b.getDateCreated().getTime() - a.getDateCreated().getTime());
+  files.slice(SIMADIN_CFG.BACKUP_LIMIT).forEach(f => f.setTrashed(true));
+}
+
+function mergeDatabase_(current, incoming) {
+  const out = JSON.parse(JSON.stringify(current || {}));
+  Object.keys(incoming || {}).forEach(classKey => {
+    const inc = incoming[classKey] || {};
+    const prev = out[classKey] || {};
+    const byId = {};
+    (prev.students || []).forEach(s => { if (s && s.id) byId[String(s.id)] = s; });
+    (inc.students || []).forEach(s => {
+      if (!s || !s.id) return;
+      const old = byId[String(s.id)] || {};
+      const merged = Object.assign({}, old, s);
+      merged.attendance = Object.assign({}, old.attendance || {}, s.attendance || {});
+      merged.meta = Object.assign({}, old.meta || {}, s.meta || {});
+      merged.rapor = Object.assign({}, old.rapor || {}, s.rapor || {});
+      merged.examLogs = mergeExamLogs_(old.examLogs || [], s.examLogs || []);
+      byId[String(s.id)] = merged;
+    });
+    out[classKey] = {code:inc.code || prev.code || classKey, title:inc.title || prev.title || classKey, students:Object.keys(byId).map(id => byId[id]).sort((a,b) => Number(a.no || 0) - Number(b.no || 0))};
   });
-  if (vals.length > 1) sheet.getRange(2, 1, vals.length - 1, Math.max(header.length, 1)).clearContent();
-  if (combined.length > 0) sheet.getRange(2, 1, combined.length, width).setValues(combined);
-}
-
-function writeCleanSheet(sheet, headers, bgColor, rows) {
-  sheet.clearContents();
-  sheet.appendRow(headers);
-  sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground(bgColor).setFontColor('#ffffff');
-  if (rows.length > 0) {
-    sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
-  }
-}
-
-function readSettingsMap(ss) {
-  const sh = ss.getSheetByName('PENGATURAN');
-  const out = {};
-  if (!sh) return out;
-  const rows = sh.getDataRange().getValues();
-  for (let i = 1; i < rows.length; i++) {
-    const k = String(rows[i][0] || '').trim();
-    const v = rows[i][1];
-    if (!k || v === '' || v === null || v === undefined) continue;
-    try { out[k] = JSON.parse(String(v)); } catch (err) { out[k] = String(v); }
-  }
   return out;
 }
 
-function writeSettingsMap(ss, settingsObj) {
-  const sh = ss.getSheetByName('PENGATURAN');
-  if (!sh || !settingsObj) return;
-  const rows = [];
-  Object.keys(settingsObj).forEach(function(k) {
-    if (settingsObj[k] !== undefined) {
-      const serialized = JSON.stringify(settingsObj[k]);
-      if (serialized.length <= 49000) {
-        rows.push([k, serialized]);
-      }
-    }
+function mergeExamLogs_(a,b) {
+  const map = {};
+  (a || []).concat(b || []).forEach(x => { if (!x) return; const k=[x.year,x.semester,x.examType,x.subject,x.date,x.id].map(String).join('|'); map[k]=x; });
+  return Object.keys(map).map(k => map[k]);
+}
+
+function findStudent_(data, id, classKey) {
+  if (!id) return null;
+  if (classKey && data[classKey]) return (data[classKey].students || []).find(s => String(s.id) === String(id)) || null;
+  for (const k of Object.keys(data || {})) { const found=(data[k].students || []).find(s => String(s.id) === String(id)); if (found) return found; }
+  return null;
+}
+
+function buildPullResponse_(db) {
+  const students=[], logs=[], examLogs=[], rapors=[];
+  Object.keys(db.data || {}).forEach(classKey => {
+    const cls=db.data[classKey] || {};
+    (cls.students || []).forEach(st => {
+      students.push(Object.assign({}, st, {classKey:classKey}));
+      Object.keys(st.attendance || {}).forEach(date => {
+        const status=st.attendance[date]; if (!status) return;
+        const m=(st.meta && st.meta[date]) || {};
+        logs.push({date:date,id:String(st.id),status:String(status),method:String(m.method || 'Cloud'),time:String(m.time || '')});
+      });
+      (st.examLogs || []).forEach(ex => examLogs.push(Object.assign({}, ex, {id:String(st.id), name:st.name, classKey:classKey})));
+      Object.keys(st.rapor || {}).forEach(period => {
+        const rp=st.rapor[period] || {};
+        rapors.push({period:period,id:String(st.id),scores:rp.scores || {},personality:rp.personality || {},note:rp.note || '',decision:rp.decision || 'NAIK'});
+      });
+    });
   });
-  writeCleanSheet(sh, ['KUNCI', 'NILAI'], '#334155', rows);
+  return {status:'ok', students:students, logs:logs, examLogs:examLogs, rapors:rapors, settings:db.settings || {}, revision:db.revision || 0};
 }
 
-function safeJsonParse(str, fallback) {
-  if (!str) return fallback;
-  try { return JSON.parse(String(str)); } catch (err) { return fallback; }
-}
+function countStudents_(d) { return Object.keys(d||{}).reduce((n,k)=>n+((d[k].students||[]).length),0); }
+function countLogs_(d) { let n=0; Object.keys(d||{}).forEach(k=>(d[k].students||[]).forEach(s=>n+=Object.keys(s.attendance||{}).filter(x=>!!s.attendance[x]).length)); return n; }
+function countExamLogs_(d) { let n=0; Object.keys(d||{}).forEach(k=>(d[k].students||[]).forEach(s=>n+=(s.examLogs||[]).length)); return n; }
+function countRapors_(d) { let n=0; Object.keys(d||{}).forEach(k=>(d[k].students||[]).forEach(s=>n+=Object.keys(s.rapor||{}).length)); return n; }
+function jsonOut_(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }
 
-function formatIsoDate(val) {
-  if (val instanceof Date) return Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM-dd');
-  return String(val || '').substring(0, 10);
-}
-
-function jsonOut(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+/** Run once manually from Apps Script editor to create the Drive folder and database. */
+function initializeSimadinDrive() {
+  const ctx=getDriveContext_();
+  const db=readDatabase_(ctx);
+  if (!db.schemaVersion) { db.schemaVersion=SIMADIN_CFG.VERSION; db.revision=0; db.data={}; db.settings={}; writeDatabase_(ctx,db); }
+  Logger.log('SIMADIN Drive folder: ' + ctx.root.getUrl());
+  return ctx.root.getUrl();
 }`;
 
     function renderCloudView() {
@@ -5371,7 +5042,7 @@ function jsonOut(obj) {
               <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2 mb-1">
                 <i data-lucide="cloud" class="w-5 h-5 text-emerald-700"></i> Koneksi Google Apps Script
               </h2>
-              <p class="text-xs text-slate-500 mb-4">Simpan database santri, presensi KBM, log ujian, dan nilai rapor ke Google Sheets.</p>
+              <p class="text-xs text-slate-500 mb-4">Simpan database santri, presensi KBM, log ujian, dan nilai rapor ke Google Drive.</p>
 
               <div class="space-y-3.5">
                 <div>
@@ -5444,7 +5115,7 @@ function jsonOut(obj) {
         return;
       }
       gasConfig.webAppUrl = url;
-      showToast('Menguji koneksi ke Google Sheets...', 'warning');
+      showToast('Menguji koneksi ke Google Drive...', 'warning');
       try {
         const res = await fetch(`${url}?action=ping`);
         if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -5468,7 +5139,7 @@ function jsonOut(obj) {
       const url = document.getElementById('gas-url-field').value.trim() || gasConfig.webAppUrl;
       if (!url) { showToast('Isi URL Google Script dahulu.', 'error'); return; }
       gasConfig.webAppUrl = url;
-      showToast('Mengirim seluruh data santri, presensi & nilai ke Google Sheets...', 'warning');
+      showToast('Mengirim seluruh data santri, presensi & nilai ke Google Drive...', 'warning');
       try {
         const res = await fetch(url, {
           method: 'POST',
@@ -5488,21 +5159,21 @@ function jsonOut(obj) {
           throw new Error(json.message || 'Respons server tidak valid.');
         }
       } catch (e) {
-        showToast('Gagal mengirim ke Google Sheets: ' + e.message, 'error');
+        showToast('Gagal mengirim ke Google Drive: ' + e.message, 'error');
       }
     }
 
     async function pullAllFromGAS() {
       const url = document.getElementById('gas-url-field').value.trim() || gasConfig.webAppUrl;
       if (!url) { showToast('Isi URL Google Script dahulu.', 'error'); return; }
-      showToast('Menarik data dari Google Sheets...', 'warning');
+      showToast('Menarik data dari Google Drive...', 'warning');
       try {
         const res = await fetch(`${url}?action=pull`);
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const json = await res.json();
         if (json.status !== 'ok') throw new Error(json.message || 'Respons server tidak valid.');
         if (!Array.isArray(json.students) || json.students.length === 0) {
-          showToast('Data santri di Google Sheets masih kosong.', 'warning');
+          showToast('Data santri di Google Drive masih kosong.', 'warning');
           return;
         }
         const rebuilt = {};
@@ -5542,7 +5213,7 @@ function jsonOut(obj) {
         saveAll(true);
         updateUserMenuUI();
         renderCurrentTab();
-        showToast(`Berhasil menarik ${json.students.length} data santri dari Google Sheets!`, 'success');
+        showToast(`Berhasil menarik ${json.students.length} data santri dari Google Drive!`, 'success');
       } catch (e) {
         showToast('Gagal menarik data: ' + e.message, 'error');
       }
@@ -5559,7 +5230,7 @@ function jsonOut(obj) {
           params.delete('gas');
           const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
           window.history.replaceState({}, document.title, cleanUrl);
-          showToast('Backend Google Sheets otomatis terpasang dari link!', 'success');
+          showToast('Backend Google Drive otomatis terpasang dari link!', 'success');
         }
       } catch (e) {}
     }
@@ -5645,7 +5316,7 @@ function jsonOut(obj) {
       gasConfig.webAppUrl = url;
       const clsKey = state.santriClass;
       if (!appData[clsKey]) { showToast(`Data kelas ${clsKey} tidak ditemukan.`, 'error'); return; }
-      showToast(`Menyinkronkan kelas ${clsKey} ke Google Sheets...`, 'warning');
+      showToast(`Menyinkronkan kelas ${clsKey} ke Google Drive...`, 'warning');
       try {
         const res = await fetch(url, {
           method: 'POST',
@@ -5713,12 +5384,7 @@ function jsonOut(obj) {
 
     async function pushSettingsToGAS(silent = true) {
       const url = (gasConfig.webAppUrl || '').trim();
-      const pendingKey = 'simadin_settings_pending_sync_v1';
-      if (!url || !url.startsWith('https://script.google.com/')) {
-        localStorage.setItem(pendingKey, '1');
-        if (!silent) showToast('URL Google Apps Script belum diatur dengan benar. Perubahan tetap tersimpan di perangkat dan menunggu sinkronisasi.', 'warning');
-        return false;
-      }
+      if (!url || !url.startsWith('https://script.google.com/')) return;
       try {
         const res = await fetch(url, {
           method: 'POST',
@@ -5727,51 +5393,31 @@ function jsonOut(obj) {
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const json = await res.json();
-        if (json.status !== 'ok') throw new Error(json.message || 'Server tidak mengonfirmasi penyimpanan.');
-        localStorage.removeItem(pendingKey);
-        gasConfig.connected = true;
-        gasConfig.lastSyncTime = new Date().toLocaleString('id-ID');
-        localStorage.setItem(KEYS.GAS, JSON.stringify(gasConfig));
-        updateCloudBadge();
-        if (!silent) showToast('Identitas dan pengaturan berhasil disinkronkan ke Google Sheets.', 'success');
-        return true;
-      } catch (e) {
-        localStorage.setItem(pendingKey, '1');
-        gasConfig.connected = false;
-        localStorage.setItem(KEYS.GAS, JSON.stringify(gasConfig));
-        updateCloudBadge();
-        if (!silent) showToast('Pengaturan tersimpan di perangkat, tetapi gagal disinkronkan: ' + (e.message || e) + '. Perubahan akan dicoba lagi saat aplikasi dibuka.', 'error');
-        return false;
-      }
+        if (json.status === 'ok') {
+          gasConfig.connected = true;
+          gasConfig.lastSyncTime = new Date().toLocaleString('id-ID');
+          localStorage.setItem(KEYS.GAS, JSON.stringify(gasConfig));
+          updateCloudBadge();
+          if (!silent) showToast('Logo & pengaturan disinkronkan ke Google Drive!', 'success');
+        }
+      } catch (e) {}
     }
+
     async function pullSettingsOnStartup() {
       const url = (gasConfig.webAppUrl || '').trim();
       if (!url || !url.startsWith('https://script.google.com/') || !gasConfig.autoSync) return;
-      const pendingKey = 'simadin_settings_pending_sync_v1';
       try {
-        // Jangan biarkan data cloud lama menimpa perubahan lokal yang belum terkirim.
-        if (localStorage.getItem(pendingKey) === '1') {
-          const pushed = await pushSettingsToGAS(true);
-          if (!pushed) return;
-        }
         const res = await fetch(`${url}?action=pull_settings`);
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const json = await res.json();
         if (json.status === 'ok' && json.settings && Object.keys(json.settings).length) {
           applyPulledSettings(json.settings);
           gasConfig.connected = true;
-          gasConfig.lastSyncTime = new Date().toLocaleString('id-ID');
-          localStorage.setItem(KEYS.GAS, JSON.stringify(gasConfig));
           saveAll(false);
           updateUserMenuUI();
           renderCurrentTab();
         }
-      } catch (e) {
-        gasConfig.connected = false;
-        localStorage.setItem(KEYS.GAS, JSON.stringify(gasConfig));
-        updateCloudBadge();
-        console.warn('SIMADIN: sinkronisasi pengaturan gagal.', e);
-      }
+      } catch (e) {}
     }
 
     // Hybrid mode: simpan transaksi lokal dahulu, lalu kirim ulang saat jaringan tersedia.
@@ -5935,7 +5581,7 @@ function jsonOut(obj) {
       `);
     }
 
-    async function saveSchoolSettings(e) {
+    function saveSchoolSettings(e) {
       e.preventDefault();
       schoolConfig.yayasan = document.getElementById('cfg-yayasan').value.trim();
       schoolConfig.madrasah = document.getElementById('cfg-madrasah').value.trim();
@@ -5951,13 +5597,11 @@ function jsonOut(obj) {
         const el = document.getElementById(`wali-${k.replace(/\s+/g, '_')}`);
         if (el) schoolConfig.waliKelas[k] = el.value.trim();
       });
-      saveAll(false);
+      saveAll(true);
       closeModal();
       renderCurrentTab();
-      const synced = await pushSettingsToGAS(true);
-      if (synced) showToast('Identitas berhasil disimpan dan disinkronkan ke Google Sheets.', 'success');
-      else showToast('Identitas tersimpan di perangkat. Sinkronisasi cloud belum berhasil; periksa koneksi dan URL Apps Script.', 'warning');
     }
+
     function handleAppLogoUpload(event) {
       const file = event.target.files?.[0];
       if (!file) return;
@@ -6758,7 +6402,7 @@ function jsonOut(obj) {
       `;
     }
 
-    async function savePengaturanIdentitas(e) {
+    function savePengaturanIdentitas(e) {
       e.preventDefault();
       schoolConfig.yayasan = document.getElementById('set-yayasan').value.trim();
       schoolConfig.madrasah = document.getElementById('set-madrasah').value.trim();
@@ -6771,12 +6415,9 @@ function jsonOut(obj) {
         const el = document.getElementById(`set-wali-${k.replace(/\s+/g, '_')}`);
         if (el) schoolConfig.waliKelas[k] = el.value.trim();
       });
-      saveAll(false);
-      const synced = await pushSettingsToGAS(true);
+      saveAll(true);
       renderPengaturanView();
       lucide.createIcons();
-      if (synced) showToast('Identitas berhasil disimpan dan disinkronkan ke Google Sheets.', 'success');
-      else showToast('Identitas tersimpan di perangkat. Sinkronisasi cloud belum berhasil; aplikasi akan mencoba lagi saat dibuka.', 'warning');
     }
 
     function savePengaturanAkademik(e) {
@@ -6856,7 +6497,7 @@ function jsonOut(obj) {
         showToast('Silakan login terlebih dahulu untuk menggunakan aplikasi.', 'warning');
         return;
       }
-      if (activeUser.role === 'PIKET' && !['dashboard', 'scanner', 'absensi', 'rekap-absen'].includes(tabName)) {
+      if (activeUser.role === 'PIKET' && !['dashboard', 'scanner', 'absensi'].includes(tabName)) {
         showToast('Akses terbatas untuk Petugas Piket. Login sebagai Ustadz atau Admin untuk membuka menu ini.', 'warning');
         return;
       }
@@ -6864,7 +6505,7 @@ function jsonOut(obj) {
         stopQrCameraStream();
       }
       state.activeTab = tabName;
-      const tabs = ['dashboard', 'scanner', 'absensi', 'rekap-absen', 'santri', 'nilai', 'rapor', 'cloud', 'pengaturan'];
+      const tabs = ['dashboard', 'scanner', 'absensi', 'santri', 'nilai', 'rapor', 'cloud', 'pengaturan'];
       tabs.forEach(t => {
         const btn = document.getElementById(`tab-${t}`);
         const sec = document.getElementById(`view-${t}`);
@@ -6883,7 +6524,6 @@ function jsonOut(obj) {
       if (state.activeTab === 'dashboard') renderDashboard();
       else if (state.activeTab === 'scanner') renderScannerView();
       else if (state.activeTab === 'absensi') renderAbsensiView();
-      else if (state.activeTab === 'rekap-absen') renderRekapAbsenView();
       else if (state.activeTab === 'santri') renderSantriView();
       else if (state.activeTab === 'nilai') renderNilaiView();
       else if (state.activeTab === 'rapor') renderRaporView();
@@ -6989,93 +6629,5 @@ function jsonOut(obj) {
     });
   </script>
 
-
-<script>
-(() => {
-  const isStandalone = () =>
-    window.matchMedia('(display-mode: standalone)').matches ||
-    window.matchMedia('(display-mode: fullscreen)').matches ||
-    window.navigator.standalone === true;
-
-  let deferredInstallPrompt = null;
-  let installButton = null;
-
-  const addInstallUi = () => {
-    if (installButton || isStandalone()) return;
-    const style = document.createElement('style');
-    style.textContent = `
-      #simadin-pwa-install {
-        position: static; left: auto; right: auto; bottom: auto; z-index: auto;
-        display: flex; box-sizing: border-box; width: calc(100% - 24px) !important;
-        max-width: 248px; margin: 14px auto 18px; flex: 0 0 auto; align-self: center;
-        white-space: nowrap;
-        display: inline-flex; align-items: center; justify-content: center; gap: 9px;
-        padding: 12px 17px; border: 0; border-radius: 999px;
-        background: #0b399c; color: #fff; font: 700 13px/1.2 system-ui, sans-serif;
-        box-shadow: 0 8px 24px rgba(11,57,156,.28); cursor: pointer;
-      }
-      #simadin-pwa-install:focus-visible { outline: 3px solid #fbbf24; outline-offset: 3px; }
-      #simadin-pwa-install svg { width: 18px; height: 18px; flex: 0 0 auto; }
-      @media (max-width: 520px) {
-        #simadin-pwa-install { position: static; left: auto; right: auto; bottom: auto; width: calc(100% - 24px) !important; max-width: 248px; margin: 14px auto 18px; padding: 11px 15px; }
-      }
-    `;
-    document.head.appendChild(style);
-    installButton = document.createElement('button');
-    installButton.id = 'simadin-pwa-install';
-    installButton.type = 'button';
-    installButton.setAttribute('aria-label', 'Instal SIMADIN sebagai aplikasi');
-    installButton.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 17v3h14v-3"/></svg><span>Instal Aplikasi</span>';
-    installButton.addEventListener('click', async () => {
-      if (deferredInstallPrompt) {
-        deferredInstallPrompt.prompt();
-        const choice = await deferredInstallPrompt.userChoice;
-        deferredInstallPrompt = null;
-        if (choice && choice.outcome === 'accepted') installButton.remove();
-        return;
-      }
-      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-      const isAndroid = /android/i.test(navigator.userAgent);
-      const message = isIOS
-        ? 'Untuk memasang SIMADIN di iPhone/iPad: tekan tombol Bagikan di Safari, lalu pilih “Tambahkan ke Layar Utama”.'
-        : isAndroid
-          ? 'Untuk memasang SIMADIN: buka menu Chrome (⋮), lalu pilih “Instal aplikasi” atau “Tambahkan ke layar utama”.'
-          : 'Untuk memasang SIMADIN di komputer: buka menu instalasi pada bilah alamat browser (ikon instal) atau menu browser, lalu pilih “Instal”.';
-      if (typeof window.showToast === 'function') window.showToast(message, 'info');
-      else window.alert(message);
-    });
-    const sidebar = document.getElementById('app-sidebar');
-    const menuColumn = sidebar && sidebar.firstElementChild;
-    (menuColumn || sidebar || document.body).appendChild(installButton);
-  };
-
-  window.addEventListener('beforeinstallprompt', event => {
-    event.preventDefault();
-    deferredInstallPrompt = event;
-    addInstallUi();
-  });
-
-  window.addEventListener('appinstalled', () => {
-    if (installButton) installButton.remove();
-    installButton = null;
-    deferredInstallPrompt = null;
-  });
-
-  window.addEventListener('load', () => {
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js', { scope: './' })
-        .then(registration => registration.update().catch(() => {}))
-        .catch(error => console.warn('SIMADIN: service worker gagal didaftarkan:', error));
-    }
-    if (!isStandalone()) addInstallUi();
-  });
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', addInstallUi, { once: true });
-  } else {
-    addInstallUi();
-  }
-})();
-</script>
 
 </body></html>
