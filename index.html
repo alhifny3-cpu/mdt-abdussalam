@@ -2348,7 +2348,7 @@ footer{background:var(--mdt-navy)!important}
         const a = getStudentAttendanceStats(st, month);
         rows.push([idx+1,st.id,st.nis,st.name,classKey,a.H,a.I,a.S,a.A,a.totalRecorded,a.pct===null?'':a.pct.toFixed(1)+'%',a.disciplineGrade]);
       });
-      const blob = new Blob(['\\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\\n')],{type:'text/csv;charset=utf-8;'});
+      const blob = new Blob(['\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\n')],{type:'text/csv;charset=utf-8;'});
       const url=URL.createObjectURL(blob); const link=document.createElement('a');
       link.href=url; link.download=`REKAP_ABSENSI_${classKey}_${month}.csv`; link.click(); URL.revokeObjectURL(url);
     }
