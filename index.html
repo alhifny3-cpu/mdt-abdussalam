@@ -4821,88 +4821,6 @@ footer{background:var(--mdt-navy)!important}
           th { background: #f1f5f9; }
         </style>
         </head><body>${content}
-<script>
-(() => {
-  const isStandalone = () =>
-    window.matchMedia('(display-mode: standalone)').matches ||
-    window.matchMedia('(display-mode: fullscreen)').matches ||
-    window.navigator.standalone === true;
-
-  let deferredInstallPrompt = null;
-  let installButton = null;
-
-  const addInstallUi = () => {
-    if (installButton || isStandalone()) return;
-    const style = document.createElement('style');
-    style.textContent = `
-      #simadin-pwa-install {
-        position: fixed; right: 18px; bottom: 18px; z-index: 99999;
-        display: inline-flex; align-items: center; gap: 9px;
-        padding: 12px 17px; border: 0; border-radius: 999px;
-        background: #0b399c; color: #fff; font: 700 13px/1.2 system-ui, sans-serif;
-        box-shadow: 0 8px 24px rgba(11,57,156,.28); cursor: pointer;
-      }
-      #simadin-pwa-install:focus-visible { outline: 3px solid #fbbf24; outline-offset: 3px; }
-      #simadin-pwa-install svg { width: 18px; height: 18px; flex: 0 0 auto; }
-      @media (max-width: 520px) {
-        #simadin-pwa-install { right: 12px; bottom: 12px; padding: 11px 15px; }
-      }
-    `;
-    document.head.appendChild(style);
-    installButton = document.createElement('button');
-    installButton.id = 'simadin-pwa-install';
-    installButton.type = 'button';
-    installButton.setAttribute('aria-label', 'Instal SIMADIN sebagai aplikasi');
-    installButton.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 17v3h14v-3"/></svg><span>Instal Aplikasi</span>';
-    installButton.addEventListener('click', async () => {
-      if (deferredInstallPrompt) {
-        deferredInstallPrompt.prompt();
-        const choice = await deferredInstallPrompt.userChoice;
-        deferredInstallPrompt = null;
-        if (choice && choice.outcome === 'accepted') installButton.remove();
-        return;
-      }
-      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-      const isAndroid = /android/i.test(navigator.userAgent);
-      const message = isIOS
-        ? 'Untuk memasang SIMADIN di iPhone/iPad: tekan tombol Bagikan di Safari, lalu pilih “Tambahkan ke Layar Utama”.'
-        : isAndroid
-          ? 'Untuk memasang SIMADIN: buka menu Chrome (⋮), lalu pilih “Instal aplikasi” atau “Tambahkan ke layar utama”.'
-          : 'Untuk memasang SIMADIN di komputer: buka menu instalasi pada bilah alamat browser (ikon instal) atau menu browser, lalu pilih “Instal”.';
-      if (typeof window.showToast === 'function') window.showToast(message, 'info');
-      else window.alert(message);
-    });
-    document.body.appendChild(installButton);
-  };
-
-  window.addEventListener('beforeinstallprompt', event => {
-    event.preventDefault();
-    deferredInstallPrompt = event;
-    addInstallUi();
-  });
-
-  window.addEventListener('appinstalled', () => {
-    if (installButton) installButton.remove();
-    installButton = null;
-    deferredInstallPrompt = null;
-  });
-
-  window.addEventListener('load', () => {
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js', { scope: './' })
-        .then(registration => registration.update().catch(() => {}))
-        .catch(error => console.warn('SIMADIN: service worker gagal didaftarkan:', error));
-    }
-    if (!isStandalone()) addInstallUi();
-  });
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', addInstallUi, { once: true });
-  } else {
-    addInstallUi();
-  }
-})();
-</script>
 
 </body></html>
       `;
@@ -6816,5 +6734,88 @@ function jsonOut(obj) {
     });
   </script>
 
+
+<script>
+(() => {
+  const isStandalone = () =>
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: fullscreen)').matches ||
+    window.navigator.standalone === true;
+
+  let deferredInstallPrompt = null;
+  let installButton = null;
+
+  const addInstallUi = () => {
+    if (installButton || isStandalone()) return;
+    const style = document.createElement('style');
+    style.textContent = `
+      #simadin-pwa-install {
+        position: fixed; right: 18px; bottom: 18px; z-index: 99999;
+        display: inline-flex; align-items: center; gap: 9px;
+        padding: 12px 17px; border: 0; border-radius: 999px;
+        background: #0b399c; color: #fff; font: 700 13px/1.2 system-ui, sans-serif;
+        box-shadow: 0 8px 24px rgba(11,57,156,.28); cursor: pointer;
+      }
+      #simadin-pwa-install:focus-visible { outline: 3px solid #fbbf24; outline-offset: 3px; }
+      #simadin-pwa-install svg { width: 18px; height: 18px; flex: 0 0 auto; }
+      @media (max-width: 520px) {
+        #simadin-pwa-install { right: 12px; bottom: 12px; padding: 11px 15px; }
+      }
+    `;
+    document.head.appendChild(style);
+    installButton = document.createElement('button');
+    installButton.id = 'simadin-pwa-install';
+    installButton.type = 'button';
+    installButton.setAttribute('aria-label', 'Instal SIMADIN sebagai aplikasi');
+    installButton.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 17v3h14v-3"/></svg><span>Instal Aplikasi</span>';
+    installButton.addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        if (choice && choice.outcome === 'accepted') installButton.remove();
+        return;
+      }
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      const isAndroid = /android/i.test(navigator.userAgent);
+      const message = isIOS
+        ? 'Untuk memasang SIMADIN di iPhone/iPad: tekan tombol Bagikan di Safari, lalu pilih “Tambahkan ke Layar Utama”.'
+        : isAndroid
+          ? 'Untuk memasang SIMADIN: buka menu Chrome (⋮), lalu pilih “Instal aplikasi” atau “Tambahkan ke layar utama”.'
+          : 'Untuk memasang SIMADIN di komputer: buka menu instalasi pada bilah alamat browser (ikon instal) atau menu browser, lalu pilih “Instal”.';
+      if (typeof window.showToast === 'function') window.showToast(message, 'info');
+      else window.alert(message);
+    });
+    document.body.appendChild(installButton);
+  };
+
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    addInstallUi();
+  });
+
+  window.addEventListener('appinstalled', () => {
+    if (installButton) installButton.remove();
+    installButton = null;
+    deferredInstallPrompt = null;
+  });
+
+  window.addEventListener('load', () => {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js', { scope: './' })
+        .then(registration => registration.update().catch(() => {}))
+        .catch(error => console.warn('SIMADIN: service worker gagal didaftarkan:', error));
+    }
+    if (!isStandalone()) addInstallUi();
+  });
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', addInstallUi, { once: true });
+  } else {
+    addInstallUi();
+  }
+})();
+</script>
 
 </body></html>
