@@ -5951,7 +5951,7 @@ function jsonOut(obj) {
         const el = document.getElementById(`wali-${k.replace(/\s+/g, '_')}`);
         if (el) schoolConfig.waliKelas[k] = el.value.trim();
       });
-      saveAll(true);
+      saveAll(false);
       closeModal();
       renderCurrentTab();
       const synced = await pushSettingsToGAS(true);
