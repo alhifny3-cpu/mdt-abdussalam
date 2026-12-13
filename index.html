@@ -366,6 +366,31 @@ footer{background:var(--mdt-navy)!important}
   <meta name="apple-mobile-web-app-title" content="SIMADIN">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
 
+
+<style id="mdt-score-input-contrast">
+/* Input nilai: warna bidang dan garis dibuat jelas tanpa mengubah ukuran tabel. */
+.mdt-score-input{
+  background:#eef5ff!important;
+  color:#142b50!important;
+  border:1.5px solid #8eabd3!important;
+  border-radius:7px!important;
+  min-height:38px;
+  box-shadow:inset 0 1px 2px rgba(25,55,95,.06);
+  transition:background-color .15s,border-color .15s,box-shadow .15s;
+}
+.mdt-score-input:focus{
+  background:#fff!important;
+  border-color:#2563eb!important;
+  outline:0!important;
+  box-shadow:0 0 0 3px rgba(37,99,235,.17)!important;
+}
+.mdt-score-input:disabled{
+  background:#e5eaf2!important;
+  color:#64748b!important;
+  border-color:#cbd5e1!important;
+}
+</style>
+
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -4160,7 +4185,7 @@ footer{background:var(--mdt-navy)!important}
                         const val = rep.scores[sub.id] !== undefined ? rep.scores[sub.id] : '';
                         return `
                           <td class="p-1 text-center border-r border-slate-100">
-                            <input type="number" min="0" max="100" value="${val}" onchange="updateStudentScore('${st.id}', '${sub.id}', this.value)" class="w-14 text-center py-1 px-1 rounded border border-slate-200 focus:border-emerald-600 focus:outline-none font-bold text-slate-800" />
+                            <input type="number" min="0" max="100" value="${val}" onchange="updateStudentScore('${st.id}', '${sub.id}', this.value)" class="mdt-score-input w-14 text-center py-1 px-1 rounded border font-bold" />
                           </td>
                         `;
                       }).join('')}
