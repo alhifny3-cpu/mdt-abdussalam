@@ -4984,6 +4984,66 @@ footer{background:var(--mdt-navy)!important}
 }
 </style>
 
+
+<style id="simadin-sidebar-brand-fix">
+/* Logo dan identitas madrasah: tampil utuh, tidak terpotong */
+#app-sidebar .border-b.border-slate-100 > div:first-child{
+  min-width:0!important;
+  width:100%!important;
+  align-items:center!important;
+  gap:12px!important;
+}
+#sidebar-app-logo{
+  width:56px!important;
+  height:56px!important;
+  min-width:56px!important;
+  flex:0 0 56px!important;
+  border-radius:14px!important;
+  background:#fff!important;
+  padding:3px!important;
+  overflow:hidden!important;
+  box-shadow:0 2px 8px rgba(0,0,0,.16)!important;
+}
+#sidebar-app-logo img{
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  object-fit:contain!important;
+  object-position:center!important;
+  padding:0!important;
+  background:#fff!important;
+  border-radius:10px!important;
+}
+#app-sidebar #sidebar-madrasah-short{
+  display:block!important;
+  min-width:0!important;
+  max-width:100%!important;
+  white-space:normal!important;
+  overflow:visible!important;
+  text-overflow:clip!important;
+  overflow-wrap:anywhere!important;
+  line-height:1.2!important;
+  font-size:14px!important;
+}
+#app-sidebar .border-b.border-slate-100 > div:first-child > div:last-child{
+  min-width:0!important;
+  flex:1 1 auto!important;
+  overflow:visible!important;
+}
+#app-sidebar .border-b.border-slate-100 > div:first-child > div:last-child > div:last-child{
+  display:block!important;
+  white-space:normal!important;
+  overflow:visible!important;
+  text-overflow:clip!important;
+  overflow-wrap:anywhere!important;
+  line-height:1.25!important;
+  font-size:11px!important;
+}
+@media(min-width:1024px){
+  #app-sidebar{width:300px!important;min-width:300px!important;flex-basis:300px!important}
+}
+</style>
+
 </head><body>${content}
 
 </body></html>
