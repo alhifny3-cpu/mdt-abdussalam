@@ -5713,8 +5713,10 @@ function jsonOut(obj) {
 
     async function pushSettingsToGAS(silent = true) {
       const url = (gasConfig.webAppUrl || '').trim();
+      const pendingKey = 'simadin_settings_pending_sync_v1';
       if (!url || !url.startsWith('https://script.google.com/')) {
-        if (!silent) showToast('URL Google Apps Script belum diatur dengan benar.', 'error');
+        localStorage.setItem(pendingKey, '1');
+        if (!silent) showToast('URL Google Apps Script belum diatur dengan benar. Perubahan tetap tersimpan di perangkat dan menunggu sinkronisasi.', 'warning');
         return false;
       }
       try {
@@ -5726,6 +5728,7 @@ function jsonOut(obj) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const json = await res.json();
         if (json.status !== 'ok') throw new Error(json.message || 'Server tidak mengonfirmasi penyimpanan.');
+        localStorage.removeItem(pendingKey);
         gasConfig.connected = true;
         gasConfig.lastSyncTime = new Date().toLocaleString('id-ID');
         localStorage.setItem(KEYS.GAS, JSON.stringify(gasConfig));
@@ -5733,28 +5736,42 @@ function jsonOut(obj) {
         if (!silent) showToast('Identitas dan pengaturan berhasil disinkronkan ke Google Sheets.', 'success');
         return true;
       } catch (e) {
+        localStorage.setItem(pendingKey, '1');
         gasConfig.connected = false;
         localStorage.setItem(KEYS.GAS, JSON.stringify(gasConfig));
         updateCloudBadge();
-        if (!silent) showToast('Pengaturan tersimpan di perangkat, tetapi gagal disinkronkan: ' + (e.message || e), 'error');
+        if (!silent) showToast('Pengaturan tersimpan di perangkat, tetapi gagal disinkronkan: ' + (e.message || e) + '. Perubahan akan dicoba lagi saat aplikasi dibuka.', 'error');
         return false;
       }
     }
     async function pullSettingsOnStartup() {
       const url = (gasConfig.webAppUrl || '').trim();
       if (!url || !url.startsWith('https://script.google.com/') || !gasConfig.autoSync) return;
+      const pendingKey = 'simadin_settings_pending_sync_v1';
       try {
+        // Jangan biarkan data cloud lama menimpa perubahan lokal yang belum terkirim.
+        if (localStorage.getItem(pendingKey) === '1') {
+          const pushed = await pushSettingsToGAS(true);
+          if (!pushed) return;
+        }
         const res = await fetch(`${url}?action=pull_settings`);
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const json = await res.json();
         if (json.status === 'ok' && json.settings && Object.keys(json.settings).length) {
           applyPulledSettings(json.settings);
           gasConfig.connected = true;
+          gasConfig.lastSyncTime = new Date().toLocaleString('id-ID');
+          localStorage.setItem(KEYS.GAS, JSON.stringify(gasConfig));
           saveAll(false);
           updateUserMenuUI();
           renderCurrentTab();
         }
-      } catch (e) {}
+      } catch (e) {
+        gasConfig.connected = false;
+        localStorage.setItem(KEYS.GAS, JSON.stringify(gasConfig));
+        updateCloudBadge();
+        console.warn('SIMADIN: sinkronisasi pengaturan gagal.', e);
+      }
     }
 
     // Hybrid mode: simpan transaksi lokal dahulu, lalu kirim ulang saat jaringan tersedia.
@@ -5937,11 +5954,9 @@ function jsonOut(obj) {
       saveAll(true);
       closeModal();
       renderCurrentTab();
-      if (gasConfig.autoSync) {
-        await pushSettingsToGAS(false);
-      } else {
-        showToast('Identitas tersimpan di perangkat ini. Aktifkan Auto-Sync agar tersedia di perangkat lain.', 'success');
-      }
+      const synced = await pushSettingsToGAS(true);
+      if (synced) showToast('Identitas berhasil disimpan dan disinkronkan ke Google Sheets.', 'success');
+      else showToast('Identitas tersimpan di perangkat. Sinkronisasi cloud belum berhasil; periksa koneksi dan URL Apps Script.', 'warning');
     }
     function handleAppLogoUpload(event) {
       const file = event.target.files?.[0];
@@ -6743,7 +6758,7 @@ function jsonOut(obj) {
       `;
     }
 
-    function savePengaturanIdentitas(e) {
+    async function savePengaturanIdentitas(e) {
       e.preventDefault();
       schoolConfig.yayasan = document.getElementById('set-yayasan').value.trim();
       schoolConfig.madrasah = document.getElementById('set-madrasah').value.trim();
@@ -6756,9 +6771,12 @@ function jsonOut(obj) {
         const el = document.getElementById(`set-wali-${k.replace(/\s+/g, '_')}`);
         if (el) schoolConfig.waliKelas[k] = el.value.trim();
       });
-      saveAll(true);
+      saveAll(false);
+      const synced = await pushSettingsToGAS(true);
       renderPengaturanView();
       lucide.createIcons();
+      if (synced) showToast('Identitas berhasil disimpan dan disinkronkan ke Google Sheets.', 'success');
+      else showToast('Identitas tersimpan di perangkat. Sinkronisasi cloud belum berhasil; aplikasi akan mencoba lagi saat dibuka.', 'warning');
     }
 
     function savePengaturanAkademik(e) {
