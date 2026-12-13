@@ -6915,7 +6915,7 @@ function jsonOut(obj) {
     const style = document.createElement('style');
     style.textContent = `
       #simadin-pwa-install {
-        position: fixed; right: 18px; bottom: 18px; z-index: 99999;
+        position: fixed; left: 290px; right: auto; bottom: 18px; z-index: 99999;
         display: inline-flex; align-items: center; gap: 9px;
         padding: 12px 17px; border: 0; border-radius: 999px;
         background: #0b399c; color: #fff; font: 700 13px/1.2 system-ui, sans-serif;
@@ -6924,7 +6924,7 @@ function jsonOut(obj) {
       #simadin-pwa-install:focus-visible { outline: 3px solid #fbbf24; outline-offset: 3px; }
       #simadin-pwa-install svg { width: 18px; height: 18px; flex: 0 0 auto; }
       @media (max-width: 520px) {
-        #simadin-pwa-install { right: 12px; bottom: 12px; padding: 11px 15px; }
+        #simadin-pwa-install { left: 12px; right: auto; bottom: 12px; padding: 11px 15px; }
       }
     `;
     document.head.appendChild(style);
