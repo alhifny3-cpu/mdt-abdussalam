@@ -6915,8 +6915,8 @@ function jsonOut(obj) {
     const style = document.createElement('style');
     style.textContent = `
       #simadin-pwa-install {
-        position: fixed; left: 16px; right: auto; bottom: 18px; z-index: 99999;
-        width: 272px; max-width: calc(100vw - 32px);
+        position: relative; left: auto; right: auto; bottom: auto; z-index: 60;
+        width: calc(100% - 24px); max-width: none; margin: 12px; flex: 0 0 auto;
         display: inline-flex; align-items: center; justify-content: center; gap: 9px;
         padding: 12px 17px; border: 0; border-radius: 999px;
         background: #0b399c; color: #fff; font: 700 13px/1.2 system-ui, sans-serif;
@@ -6925,7 +6925,7 @@ function jsonOut(obj) {
       #simadin-pwa-install:focus-visible { outline: 3px solid #fbbf24; outline-offset: 3px; }
       #simadin-pwa-install svg { width: 18px; height: 18px; flex: 0 0 auto; }
       @media (max-width: 520px) {
-        #simadin-pwa-install { left: 12px; right: 12px; bottom: 12px; width: auto; max-width: none; padding: 11px 15px; }
+        #simadin-pwa-install { left: auto; right: auto; bottom: auto; width: calc(100% - 24px); max-width: none; margin: 12px; padding: 11px 15px; }
       }
     `;
     document.head.appendChild(style);
@@ -6952,7 +6952,8 @@ function jsonOut(obj) {
       if (typeof window.showToast === 'function') window.showToast(message, 'info');
       else window.alert(message);
     });
-    document.body.appendChild(installButton);
+    const sidebar = document.getElementById('app-sidebar');
+    (sidebar || document.body).appendChild(installButton);
   };
 
   window.addEventListener('beforeinstallprompt', event => {
