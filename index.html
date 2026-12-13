@@ -484,6 +484,9 @@ footer{background:var(--mdt-navy)!important}
           <button onclick="switchTab('absensi'); toggleMobileSidebar(false);" id="tab-absensi" class="nav-tab w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-[#eff5ff] hover:text-[#0b399c] transition cursor-pointer">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="calendar-check" aria-hidden="true" class="lucide lucide-calendar-check w-4 h-4 shrink-0"><path d="M8 2v3"></path><path d="M16 2v3"></path><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18"></path><path d="m9 15 2 2 4-4"></path></svg> <span>Absensi &amp; Matriks</span>
           </button>
+          <button onclick="switchTab('rekap-absen'); toggleMobileSidebar(false);" id="tab-rekap-absen" class="nav-tab w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-[#eff5ff] hover:text-[#0b399c] transition cursor-pointer">
+            <i data-lucide="clipboard-list" class="w-4 h-4 shrink-0"></i><span>Rekap Absensi</span>
+          </button>
           <button onclick="switchTab('santri'); toggleMobileSidebar(false);" id="tab-santri" class="nav-tab w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-[#eff5ff] hover:text-[#0b399c] transition cursor-pointer">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="users" aria-hidden="true" class="lucide lucide-users w-4 h-4 shrink-0"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><path d="M16 3.128a4 4 0 0 1 0 7.744"></path><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><circle cx="9" cy="7" r="4"></circle></svg> <span>Santri &amp; Kartu</span>
           </button>
@@ -606,6 +609,7 @@ footer{background:var(--mdt-navy)!important}
         <section id="view-dashboard" class="space-y-6"></section>
         <section id="view-scanner" class="space-y-6 hidden"></section>
         <section id="view-absensi" class="space-y-6 hidden"></section>
+        <section id="view-rekap-absen" class="space-y-6 hidden"></section>
         <section id="view-santri" class="space-y-6 hidden"></section>
         <section id="view-nilai" class="space-y-6 hidden"></section>
         <section id="view-rapor" class="space-y-6 hidden"></section>
@@ -888,6 +892,8 @@ footer{background:var(--mdt-navy)!important}
       simClass: 'ISTIDAD',
       // Absensi & Matriks
       absensiClass: 'ISTIDAD',
+      rekapAbsenClass: 'ISTIDAD',
+      rekapAbsenMonth: _initYm,
       absensiDate: _inDefaultYear ? _initDate : '2026-12-04',
       absensiSubTab: 'INPUT', // 'INPUT' | 'MATRIKS'
       matrixOnlyActiveDates: true,
@@ -2281,6 +2287,72 @@ footer{background:var(--mdt-navy)!important}
     // =========================================================================
     // 10. TAB 3: ABSENSI HARIAN & MATRIKS BULANAN
     // =========================================================================
+
+    // =========================================================================
+    // REKAP ABSENSI PER KELAS DAN BULAN
+    // =========================================================================
+    function renderRekapAbsenView() {
+      const container = document.getElementById('view-rekap-absen');
+      const classKeys = Object.keys(appData);
+      if (!classKeys.length) { container.innerHTML = '<div class="bg-white rounded-2xl p-6">Belum ada data kelas.</div>'; return; }
+      if (!state.rekapAbsenClass || !appData[state.rekapAbsenClass]) state.rekapAbsenClass = classKeys[0];
+      const cls = appData[state.rekapAbsenClass];
+      const month = state.rekapAbsenMonth || state.selectedMonth;
+      const stats = getClassAttendanceStats(state.rekapAbsenClass, month);
+      const rows = cls.students.map(st => ({ student: st, stat: getStudentAttendanceStats(st, month) }));
+      const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 space-y-5">
+          <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-slate-200 pb-4">
+            <div><h2 class="text-lg font-extrabold text-slate-900 flex items-center gap-2"><i data-lucide="clipboard-list" class="w-5 h-5 text-blue-700"></i> Rekap Absensi</h2>
+            <p class="text-xs text-slate-500 mt-1">Ringkasan kehadiran santri berdasarkan kelas dan bulan.</p></div>
+            <div class="flex flex-wrap gap-2">
+              <select aria-label="Pilih kelas" onchange="state.rekapAbsenClass=this.value; renderRekapAbsenView(); lucide.createIcons();" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800">
+                ${classKeys.map(k => `<option value="${esc(k)}" ${state.rekapAbsenClass===k?'selected':''}>${esc(k)}</option>`).join('')}
+              </select>
+              <input aria-label="Pilih bulan rekap" type="month" value="${esc(month)}" onchange="state.rekapAbsenMonth=this.value; renderRekapAbsenView(); lucide.createIcons();" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800">
+              <button onclick="exportRekapAbsenCSV()" class="inline-flex items-center gap-2 bg-[#0b399c] hover:bg-blue-800 text-white rounded-xl px-3 py-2 text-xs font-bold"><i data-lucide="download" class="w-4 h-4"></i> Unduh CSV</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+            <div class="rounded-xl bg-blue-50 border border-blue-100 p-3"><div class="text-[11px] font-bold text-blue-700">Jumlah Santri</div><div class="text-2xl font-extrabold text-blue-950">${stats.studentCount}</div></div>
+            <div class="rounded-xl bg-emerald-50 border border-emerald-100 p-3"><div class="text-[11px] font-bold text-emerald-700">Hadir</div><div class="text-2xl font-extrabold text-emerald-950">${stats.H}</div></div>
+            <div class="rounded-xl bg-sky-50 border border-sky-100 p-3"><div class="text-[11px] font-bold text-sky-700">Izin</div><div class="text-2xl font-extrabold text-sky-950">${stats.I}</div></div>
+            <div class="rounded-xl bg-amber-50 border border-amber-100 p-3"><div class="text-[11px] font-bold text-amber-700">Sakit</div><div class="text-2xl font-extrabold text-amber-950">${stats.S}</div></div>
+            <div class="rounded-xl bg-rose-50 border border-rose-100 p-3"><div class="text-[11px] font-bold text-rose-700">Alpa</div><div class="text-2xl font-extrabold text-rose-950">${stats.A}</div></div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs text-slate-600">Total catatan: <b>${stats.totalRecorded}</b> • Persentase hadir: <b>${stats.pct===null?'—':stats.pct.toFixed(1)+'%'}</b></div><div class="text-[11px] text-slate-500">Perhitungan mengikuti tanggal masuk dan catatan H/I/S/A.</div></div>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-xs border-collapse">
+              <thead class="bg-[#0b399c] text-white"><tr>
+                <th class="px-3 py-3 text-center">No</th><th class="px-3 py-3 text-left min-w-[190px]">Nama Santri</th>
+                <th class="px-3 py-3 text-center">Hadir</th><th class="px-3 py-3 text-center">Izin</th><th class="px-3 py-3 text-center">Sakit</th><th class="px-3 py-3 text-center">Alpa</th><th class="px-3 py-3 text-center">Total</th><th class="px-3 py-3 text-center">Hadir %</th><th class="px-3 py-3 text-center">Predikat</th>
+              </tr></thead>
+              <tbody class="divide-y divide-slate-100">${rows.map(({student:st,stat},idx)=>`
+                <tr class="hover:bg-blue-50/50"><td class="px-3 py-2.5 text-center">${idx+1}</td><td class="px-3 py-2.5 font-bold text-slate-800">${esc(st.name)}</td>
+                <td class="px-3 py-2.5 text-center font-bold text-emerald-700">${stat.H}</td><td class="px-3 py-2.5 text-center text-sky-700">${stat.I}</td><td class="px-3 py-2.5 text-center text-amber-700">${stat.S}</td><td class="px-3 py-2.5 text-center font-bold text-rose-700">${stat.A}</td><td class="px-3 py-2.5 text-center font-bold">${stat.totalRecorded}</td><td class="px-3 py-2.5 text-center font-bold">${stat.pct===null?'—':stat.pct.toFixed(1)+'%'}</td><td class="px-3 py-2.5 text-center"><span class="px-2 py-1 rounded-lg bg-slate-100 font-bold">${stat.disciplineGrade}</span></td></tr>
+              `).join('')}</tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+
+    function exportRekapAbsenCSV() {
+      const classKey = state.rekapAbsenClass;
+      const month = state.rekapAbsenMonth || state.selectedMonth;
+      const cls = appData[classKey];
+      if (!cls) return;
+      const quote = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
+      const rows = [['No','ID','NIS','Nama Santri','Kelas','Hadir','Izin','Sakit','Alpa','Total Catatan','Persentase Hadir','Predikat']];
+      cls.students.forEach((st,idx) => {
+        const a = getStudentAttendanceStats(st, month);
+        rows.push([idx+1,st.id,st.nis,st.name,classKey,a.H,a.I,a.S,a.A,a.totalRecorded,a.pct===null?'':a.pct.toFixed(1)+'%',a.disciplineGrade]);
+      });
+      const blob = new Blob(['\\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\\n')],{type:'text/csv;charset=utf-8;'});
+      const url=URL.createObjectURL(blob); const link=document.createElement('a');
+      link.href=url; link.download=`REKAP_ABSENSI_${classKey}_${month}.csv`; link.click(); URL.revokeObjectURL(url);
+    }
+
     function renderAbsensiView() {
       const container = document.getElementById('view-absensi');
       if (!appData[state.absensiClass]) state.absensiClass = Object.keys(appData)[0];
@@ -6627,7 +6699,7 @@ function jsonOut(obj) {
         showToast('Silakan login terlebih dahulu untuk menggunakan aplikasi.', 'warning');
         return;
       }
-      if (activeUser.role === 'PIKET' && !['dashboard', 'scanner', 'absensi'].includes(tabName)) {
+      if (activeUser.role === 'PIKET' && !['dashboard', 'scanner', 'absensi', 'rekap-absen'].includes(tabName)) {
         showToast('Akses terbatas untuk Petugas Piket. Login sebagai Ustadz atau Admin untuk membuka menu ini.', 'warning');
         return;
       }
@@ -6635,7 +6707,7 @@ function jsonOut(obj) {
         stopQrCameraStream();
       }
       state.activeTab = tabName;
-      const tabs = ['dashboard', 'scanner', 'absensi', 'santri', 'nilai', 'rapor', 'cloud', 'pengaturan'];
+      const tabs = ['dashboard', 'scanner', 'absensi', 'rekap-absen', 'santri', 'nilai', 'rapor', 'cloud', 'pengaturan'];
       tabs.forEach(t => {
         const btn = document.getElementById(`tab-${t}`);
         const sec = document.getElementById(`view-${t}`);
@@ -6654,6 +6726,7 @@ function jsonOut(obj) {
       if (state.activeTab === 'dashboard') renderDashboard();
       else if (state.activeTab === 'scanner') renderScannerView();
       else if (state.activeTab === 'absensi') renderAbsensiView();
+      else if (state.activeTab === 'rekap-absen') renderRekapAbsenView();
       else if (state.activeTab === 'santri') renderSantriView();
       else if (state.activeTab === 'nilai') renderNilaiView();
       else if (state.activeTab === 'rapor') renderRaporView();
