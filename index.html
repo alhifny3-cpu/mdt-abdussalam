@@ -5713,7 +5713,10 @@ function jsonOut(obj) {
 
     async function pushSettingsToGAS(silent = true) {
       const url = (gasConfig.webAppUrl || '').trim();
-      if (!url || !url.startsWith('https://script.google.com/')) return;
+      if (!url || !url.startsWith('https://script.google.com/')) {
+        if (!silent) showToast('URL Google Apps Script belum diatur dengan benar.', 'error');
+        return false;
+      }
       try {
         const res = await fetch(url, {
           method: 'POST',
@@ -5722,16 +5725,21 @@ function jsonOut(obj) {
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const json = await res.json();
-        if (json.status === 'ok') {
-          gasConfig.connected = true;
-          gasConfig.lastSyncTime = new Date().toLocaleString('id-ID');
-          localStorage.setItem(KEYS.GAS, JSON.stringify(gasConfig));
-          updateCloudBadge();
-          if (!silent) showToast('Logo & pengaturan disinkronkan ke Google Sheets!', 'success');
-        }
-      } catch (e) {}
+        if (json.status !== 'ok') throw new Error(json.message || 'Server tidak mengonfirmasi penyimpanan.');
+        gasConfig.connected = true;
+        gasConfig.lastSyncTime = new Date().toLocaleString('id-ID');
+        localStorage.setItem(KEYS.GAS, JSON.stringify(gasConfig));
+        updateCloudBadge();
+        if (!silent) showToast('Identitas dan pengaturan berhasil disinkronkan ke Google Sheets.', 'success');
+        return true;
+      } catch (e) {
+        gasConfig.connected = false;
+        localStorage.setItem(KEYS.GAS, JSON.stringify(gasConfig));
+        updateCloudBadge();
+        if (!silent) showToast('Pengaturan tersimpan di perangkat, tetapi gagal disinkronkan: ' + (e.message || e), 'error');
+        return false;
+      }
     }
-
     async function pullSettingsOnStartup() {
       const url = (gasConfig.webAppUrl || '').trim();
       if (!url || !url.startsWith('https://script.google.com/') || !gasConfig.autoSync) return;
@@ -5910,7 +5918,7 @@ function jsonOut(obj) {
       `);
     }
 
-    function saveSchoolSettings(e) {
+    async function saveSchoolSettings(e) {
       e.preventDefault();
       schoolConfig.yayasan = document.getElementById('cfg-yayasan').value.trim();
       schoolConfig.madrasah = document.getElementById('cfg-madrasah').value.trim();
@@ -5929,8 +5937,12 @@ function jsonOut(obj) {
       saveAll(true);
       closeModal();
       renderCurrentTab();
+      if (gasConfig.autoSync) {
+        await pushSettingsToGAS(false);
+      } else {
+        showToast('Identitas tersimpan di perangkat ini. Aktifkan Auto-Sync agar tersedia di perangkat lain.', 'success');
+      }
     }
-
     function handleAppLogoUpload(event) {
       const file = event.target.files?.[0];
       if (!file) return;
