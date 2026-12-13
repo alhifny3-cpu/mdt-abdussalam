@@ -4694,8 +4694,8 @@ footer{background:var(--mdt-navy)!important}
           <!-- KOP SURAT RESMI -->
           <div class="pb-3 mb-4 flex items-center justify-between gap-3" style="border-bottom: 4px double ${themeStyles.accentHex};">
             ${rCfg.logoLeftUrl
-              ? `<img src="${rCfg.logoLeftUrl}" class="w-14 h-14 object-contain shrink-0" />`
-              : `<div class="w-14 h-14 rounded-full border-2 flex items-center justify-center shrink-0" style="border-color: ${themeStyles.accentHex}; color: ${themeStyles.kopText};">
+              ? `<img src="${rCfg.logoLeftUrl}" class="w-24 h-24 object-contain shrink-0" style="max-width:24mm;max-height:24mm;" />`
+              : `<div class="w-24 h-24 rounded-full border-2 flex items-center justify-center shrink-0" style="border-color: ${themeStyles.accentHex}; color: ${themeStyles.kopText};">
                    <span class="font-arabic text-3xl font-bold">م</span>
                  </div>`}
             <div class="text-center flex-1" style="color: ${themeStyles.kopText};">
@@ -4704,7 +4704,7 @@ footer{background:var(--mdt-navy)!important}
               <h1 class="text-lg font-extrabold uppercase tracking-wide leading-tight">${schoolConfig.madrasah}</h1>
               <p class="text-[10px] mt-0.5 text-black">${schoolConfig.alamat}</p>
             </div>
-            <div class="w-14 shrink-0"></div>
+            <div class="w-24 shrink-0"></div>
           </div>
 
           <div class="text-center mb-3">
