@@ -3985,7 +3985,8 @@ function printBatchCards(){
   window.print();
   setTimeout(cleanup,3000);
 }
-\n    function openBatchCardsPrintModal(type) {
+
+    function openBatchCardsPrintModal(type) {
       activeCardPrintType = type;
       const cls = appData[state.santriClass];
       const isExam = type === 'EXAM_CARD';
