@@ -358,6 +358,32 @@ footer{background:var(--mdt-navy)!important}
 @media(max-width:420px){main{padding-left:10px!important;padding-right:10px!important}.mdt-student-panel{padding:13px!important}.mdt-student-card{padding:7px!important}.mdt-student-photo{border-radius:9px!important}}
 </style>
 
+<style id="simadin-input-nilai-visibility-fix">
+/* Pastikan kolom input nilai terlihat jelas di desktop dan HP */
+#view-nilai .overflow-x-auto{display:block;width:100%;max-width:100%;overflow-x:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+#view-nilai table{min-width:980px;width:max-content;border-collapse:separate;border-spacing:0}
+#view-nilai thead th{white-space:normal;vertical-align:middle}
+#view-nilai tbody td{vertical-align:middle}
+#view-nilai tbody input[type="number"]{
+ display:block!important;visibility:visible!important;opacity:1!important;
+ width:64px!important;min-width:64px!important;height:38px!important;
+ margin:0 auto!important;padding:5px 4px!important;
+ color:#102b36!important;background:#fff!important;
+ border:2px solid #94a3b8!important;border-radius:8px!important;
+ font-size:14px!important;font-weight:800!important;text-align:center!important;
+ appearance:auto;-webkit-appearance:auto;box-sizing:border-box
+}
+#view-nilai tbody input[type="number"]:focus{
+ outline:2px solid #16866b!important;outline-offset:1px;border-color:#16866b!important;background:#f0fdf4!important
+}
+#view-nilai tbody tr:hover input[type="number"]{border-color:#64748b!important}
+@media(max-width:640px){
+ #view-nilai>.bg-white{padding:12px!important}
+ #view-nilai table{min-width:900px}
+ #view-nilai tbody input[type="number"]{width:62px!important;min-width:62px!important;height:40px!important;font-size:15px!important}
+ #view-nilai .overflow-x-auto{border-radius:10px}
+}
+</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
