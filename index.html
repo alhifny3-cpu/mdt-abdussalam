@@ -976,6 +976,66 @@ footer{background:var(--mdt-navy)!important}
       return fallbackFn();
     }
 
+    let cloudSyncTimer = null;
+    let cloudSyncBusy = false;
+    let cloudSyncApplying = false;
+    function scheduleCloudSync() {
+      if (cloudSyncApplying || !gasConfig.autoSync || !gasConfig.webAppUrl) return;
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = setTimeout(() => syncAllDataToDrive(true), 1200);
+    }
+
+    async function syncAllDataToDrive(silent = false) {
+      const url = (gasConfig.webAppUrl || '').trim();
+      if (!url || !navigator.onLine || cloudSyncBusy) return;
+      cloudSyncBusy = true;
+      try {
+        const response = await fetch(url, {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+          body:JSON.stringify({action:'sync_all',data:appData,settings:collectAppSettingsPayload()})});
+        if (!response.ok) throw new Error('HTTP '+response.status);
+        const result = await response.json();
+        if (result.status !== 'ok') throw new Error(result.message || 'Sinkronisasi ditolak server.');
+        gasConfig.connected = true;
+        gasConfig.lastSyncTime = new Date().toLocaleString('id-ID');
+        localStorage.setItem(KEYS.GAS,JSON.stringify(gasConfig));
+        updateCloudBadge();
+        if (!silent) showToast('Absensi, nilai, dan data santri berhasil disinkronkan ke Google Drive.','success');
+      } catch(err) {
+        gasConfig.connected = false;
+        updateCloudBadge();
+        if (!silent) showToast('Belum tersinkron: '+err.message+'. Data lokal tetap aman dan akan dicoba lagi saat online.','warning');
+      } finally { cloudSyncBusy = false; }
+    }
+
+    async function pullAllDataFromDrive() {
+      const url=(gasConfig.webAppUrl||'').trim();
+      if(!url||!gasConfig.autoSync||!navigator.onLine)return;
+      try {
+        const response=await fetch(url+'?action=pull');
+        if(!response.ok)throw new Error('HTTP '+response.status);
+        const result=await response.json();
+        if(result.status!=='ok')throw new Error(result.message||'Gagal mengambil database Drive.');
+        const localCount=Object.values(appData||{}).reduce((n,c)=>n+((c.students||[]).length),0);
+        const cloudCount=Object.values(result.data||{}).reduce((n,c)=>n+((c.students||[]).length),0);
+        cloudSyncApplying=true;
+        if(localCount===0&&cloudCount>0){
+          appData=result.data;
+          saveAll(false);
+        } else if(localCount>0) {
+          await syncAllDataToDrive(true);
+        }
+        if(result.settings) applyPulledSettings(result.settings);
+        gasConfig.connected=true;
+        gasConfig.lastSyncTime=new Date().toLocaleString('id-ID');
+        localStorage.setItem(KEYS.GAS,JSON.stringify(gasConfig));
+        updateCloudBadge();
+        renderCurrentTab();
+      } catch(err) {
+        gasConfig.connected=false; updateCloudBadge();
+        console.warn('SIMADIN cloud pull:',err);
+      } finally { cloudSyncApplying=false; }
+    }
+
     function saveAll(notify = false) {
       try {
         localStorage.setItem(KEYS.DB, JSON.stringify(appData));
@@ -991,6 +1051,7 @@ footer{background:var(--mdt-navy)!important}
         }
         updateHeaderBrand();
         updateCloudBadge();
+        scheduleCloudSync();
         if (notify) showToast('Perubahan berhasil disimpan!', 'success');
       } catch (e) {
         showToast('Gagal menyimpan ke penyimpanan lokal.', 'error');
@@ -6718,6 +6779,7 @@ function replaceStudentNfcCard(ck,id){const st=appData[ck]&&appData[ck].students
       initAuthOnLoad();
       switchTab('dashboard');
       pullSettingsOnStartup();
+      pullAllDataFromDrive();
       flushOfflineQueue();
     });
   </script>
