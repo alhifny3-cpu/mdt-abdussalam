@@ -5897,31 +5897,37 @@ function initializeSimadinDrive() {
       }
     }
 
-    function loginUser(e) {
+    async function authApi(action, data = {}) {
+      const url = (gasConfig.webAppUrl || '').trim();
+      if (!url || !url.startsWith('https://script.google.com/')) throw new Error('URL Google Apps Script belum diatur.');
+      const response = await fetch(url, {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...data})});
+      if (!response.ok) throw new Error('Server login gagal (HTTP '+response.status+').');
+      const result = await response.json();
+      if (result.status !== 'ok') throw new Error(result.message || 'Permintaan login ditolak.');
+      return result;
+    }
+
+    async function loginUser(e) {
       e.preventDefault();
       const uname = (document.getElementById('login-username')?.value || '').trim().toLowerCase();
       const pass = document.getElementById('login-password')?.value || '';
       const remember = document.getElementById('login-remember')?.checked ?? true;
       const errEl = document.getElementById('login-error');
-
-      const matched = authConfig.users.find(u => u.username.toLowerCase() === uname && u.password === pass);
-      if (!matched) {
-        if (errEl) {
-          errEl.textContent = 'Username atau password salah. Silakan periksa kembali.';
-          errEl.classList.remove('hidden');
-        }
-        return;
-      }
-
-      saveSession({ username: matched.username, name: matched.name, role: matched.role, loginAt: new Date().toISOString() }, remember);
-      hideLoginScreen();
-      updateUserMenuUI();
-      if (matched.role === 'PIKET' && !['dashboard', 'scanner', 'absensi'].includes(state.activeTab)) {
-        switchTab('scanner');
-      } else {
-        renderCurrentTab();
-      }
-      showToast(`Selamat datang, ${matched.name}!`, 'success');
+      const submit = e.submitter;
+      if (submit) { submit.disabled = true; submit.textContent = 'Memeriksa…'; }
+      try {
+        const result = await authApi('auth_login',{username:uname,password:pass});
+        authConfig.users = result.users || [];
+        saveAuthConfig();
+        saveSession({ ...result.user, token:result.token, expiresAt:Date.now()+(result.expiresIn||21600)*1000 }, remember);
+        hideLoginScreen();
+        updateUserMenuUI();
+        if (result.user.role === 'PIKET' && !['dashboard', 'scanner', 'absensi'].includes(state.activeTab)) switchTab('scanner');
+        else renderCurrentTab();
+        showToast('Selamat datang, '+result.user.name+'!','success');
+      } catch(err) {
+        if (errEl) { errEl.textContent = err.message || 'Login gagal.'; errEl.classList.remove('hidden'); }
+      } finally { if (submit) { submit.disabled=false; submit.textContent='Masuk'; } }
     }
 
     function logoutUser() {
@@ -6053,46 +6059,50 @@ function initializeSimadinDrive() {
       showToast(checked ? 'Layar login diaktifkan saat membuka aplikasi.' : 'Layar login saat buka aplikasi dinonaktifkan.', 'success');
     }
 
-    function changeOwnPassword(e) {
+    async function changeOwnPassword(e) {
       e.preventDefault();
       if (!currentSession) return;
       const oldPw = document.getElementById('cp-old')?.value || '';
       const newPw = document.getElementById('cp-new')?.value || '';
-      const userObj = authConfig.users.find(u => u.username.toLowerCase() === currentSession.username.toLowerCase());
-      if (!userObj || userObj.password !== oldPw) {
-        showToast('Password saat ini tidak cocok.', 'error');
-        return;
-      }
-      userObj.password = newPw;
-      saveAuthConfig();
-      showToast('Password berhasil diperbarui!', 'success');
-      openAccountModal();
+      try {
+        await authApi('auth_change_password',{token:currentSession.token,oldPassword:oldPw,newPassword:newPw});
+        showToast('Password berhasil diperbarui di Google Drive.','success');
+        document.getElementById('cp-old').value=''; document.getElementById('cp-new').value='';
+      } catch(err) { showToast(err.message,'error'); }
     }
 
-    function addAuthUser(e) {
+    async function addAuthUser(e) {
       e.preventDefault();
-      const name = document.getElementById('new-user-name')?.value.trim();
-      const username = (document.getElementById('new-user-username')?.value || '').trim().toLowerCase().replace(/\s+/g, '');
-      const password = document.getElementById('new-user-pass')?.value || '';
-      const role = document.getElementById('new-user-role')?.value || 'USTADZ';
-      if (!name || !username || !password) return;
-      if (authConfig.users.some(u => u.username.toLowerCase() === username)) {
-        showToast('Username sudah terdaftar. Gunakan username lain.', 'error');
-        return;
-      }
-      authConfig.users.push({ username, password, name, role });
-      saveAuthConfig();
-      showToast(`Akun @${username} (${role}) berhasil ditambahkan!`, 'success');
-      openAccountModal();
+      const name=document.getElementById('new-user-name')?.value.trim();
+      const username=(document.getElementById('new-user-username')?.value||'').trim().toLowerCase().replace(/\s+/g,'');
+      const password=document.getElementById('new-user-pass')?.value||'';
+      const role=document.getElementById('new-user-role')?.value||'USTADZ';
+      if(!name||!username||!password)return;
+      try {
+        await authApi('auth_admin_save',{token:currentSession.token,user:{name,username,password,role,active:true}});
+        await refreshCentralUsers();
+        showToast('Akun @'+username+' tersimpan di Google Drive.','success');
+        openAccountModal();
+      } catch(err) { showToast(err.message,'error'); }
     }
 
-    function deleteAuthUser(idx) {
-      const target = authConfig.users[idx];
-      if (!target || target.username.toLowerCase() === 'admin') return;
-      authConfig.users.splice(idx, 1);
+    async function refreshCentralUsers() {
+      const result=await authApi('auth_admin_list',{token:currentSession.token});
+      authConfig.users=result.users||[];
       saveAuthConfig();
-      showToast(`Akun @${target.username} dihapus.`, 'warning');
-      openAccountModal();
+      return authConfig.users;
+    }
+
+    async function deleteAuthUser(idx) {
+      const target=authConfig.users[idx];
+      if(!target||target.username.toLowerCase()==='admin')return;
+      if(!confirm('Hapus akun @'+target.username+' dari semua perangkat?'))return;
+      try {
+        await authApi('auth_admin_delete',{token:currentSession.token,username:target.username});
+        await refreshCentralUsers();
+        showToast('Akun @'+target.username+' dihapus dari Google Drive.','warning');
+        openAccountModal();
+      } catch(err) { showToast(err.message,'error'); }
     }
 
     // =========================================================================
