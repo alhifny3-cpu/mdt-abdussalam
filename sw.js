@@ -1,5 +1,5 @@
-const CACHE_NAME = 'simadin-pwa-v4';
-const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
+const CACHE_NAME = 'simadin-pwa-v5';
+const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 const LUCIDE_CDN = 'https://unpkg.com/lucide@latest';
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
