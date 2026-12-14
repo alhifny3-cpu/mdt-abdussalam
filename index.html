@@ -410,6 +410,38 @@ footer{background:var(--mdt-navy)!important}
  #view-nilai .py-3>div{font-size:10px!important;line-height:1.5}
 }
 </style>
+
+<style id="simadin-rapor-print-isolation">
+@media print {
+  html, body { background:#fff !important; margin:0 !important; padding:0 !important; height:auto !important; }
+  body * { visibility:hidden !important; }
+  #rapor-print-wrapper, #rapor-print-wrapper * { visibility:visible !important; }
+  #rapor-print-wrapper {
+    display:block !important;
+    position:absolute !important;
+    inset:0 auto auto 0 !important;
+    width:100% !important;
+    max-width:none !important;
+    margin:0 !important;
+    padding:0 !important;
+    background:#fff !important;
+  }
+  #rapor-print-wrapper .rapor-sheet {
+    display:block !important;
+    visibility:visible !important;
+    box-shadow:none !important;
+    margin:0 auto !important;
+    border-radius:0 !important;
+    break-after:page;
+    page-break-after:always;
+  }
+  #rapor-print-wrapper .rapor-sheet:last-child {
+    break-after:auto !important;
+    page-break-after:auto !important;
+  }
+}
+</style>
+
 </head>
 <body class="min-h-screen flex flex-col">
 
