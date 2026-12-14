@@ -4816,20 +4816,7 @@ footer{background:var(--mdt-navy)!important}
           th, td { border: 1px solid #000; padding: 4px 6px; }
           th { background: #f1f5f9; }
         </style>
-        </head><body>${content}  <script>
-    // Registrasi dan pembaruan PWA SIMADIN pada GitHub Pages.
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', async () => {
-        try {
-          const registration = await navigator.serviceWorker.register('./sw.js', { scope: './' });
-          registration.update().catch(() => {});
-        } catch (error) {
-          console.warn('SIMADIN PWA: service worker gagal didaftarkan.', error);
-        }
-      });
-    }
-  </script>
-</body></html>
+        </head><body>${content}</body></html>
       `;
       const blob = new Blob(['\ufeff', htmlDoc], { type: 'application/msword' });
       const url = URL.createObjectURL(blob);
@@ -6618,4 +6605,17 @@ function initializeSimadinDrive() {
   </script>
 
 
+  <script>
+    // Registrasi dan pembaruan PWA SIMADIN pada GitHub Pages.
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', async () => {
+        try {
+          const registration = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+          registration.update().catch(() => {});
+        } catch (error) {
+          console.warn('SIMADIN PWA: service worker gagal didaftarkan.', error);
+        }
+      });
+    }
+  </script>
 </body></html>
