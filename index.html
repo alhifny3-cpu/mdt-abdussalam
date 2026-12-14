@@ -4346,6 +4346,9 @@ footer{background:var(--mdt-navy)!important}
       if (field === 'paperSize') applyRaporPrintPageSize();
       renderRaporView();
       lucide.createIcons();
+      // Simpan desain rapor (termasuk logo kop dan tanda tangan) ke Google Drive
+      // agar seluruh perangkat menggunakan pengaturan cetak yang sama.
+      if (gasConfig.webAppUrl) pushSettingsToGAS(false);
     }
 
     function resetRaporDesign() {
@@ -4354,6 +4357,7 @@ footer{background:var(--mdt-navy)!important}
       applyRaporPrintPageSize();
       renderRaporView();
       lucide.createIcons();
+      if (gasConfig.webAppUrl) pushSettingsToGAS(false);
     }
 
     function handleRaporImageUpload(e, field) {
