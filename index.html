@@ -416,8 +416,11 @@ footer{background:var(--mdt-navy)!important}
 
 <style id="simadin-card-print-fix">
 @media print {
-  #mobile-edtech-nav { display:none !important; }
+  /* Isolasi total: halaman aplikasi tidak boleh ikut masuk ke hasil cetak kartu. */
+  body.printing-cards > *:not(#modal-backdrop) { display:none !important; }
+  #mobile-edtech-nav, #toast-container, #print-area { display:none !important; }
   body.printing-cards { background:#fff !important; }
+  body.printing-cards #modal-backdrop { display:flex !important; visibility:visible !important; }
   body.printing-cards #modal-backdrop {
     display:flex !important; position:static !important; inset:auto !important;
     padding:0 !important; margin:0 !important; background:#fff !important;
