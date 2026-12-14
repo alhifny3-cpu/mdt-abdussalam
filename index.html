@@ -5042,11 +5042,11 @@ function initializeSimadinDrive() {
               <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2 mb-1">
                 <i data-lucide="cloud" class="w-5 h-5 text-emerald-700"></i> Koneksi Google Apps Script
               </h2>
-              <p class="text-xs text-slate-500 mb-4">Simpan database santri, presensi KBM, log ujian, dan nilai rapor ke Google Drive.</p>
+              <p class="text-xs text-slate-500 mb-4">Penyimpanan data SIMADIN terhubung ke Google Drive. Kelola koneksi dan sinkronisasi dari sini.</p>
 
               <div class="space-y-3.5">
                 <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1">URL Web App Google Script (Cukup Pasang 1x)</label>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">URL Backend Google Apps Script</label>
                   <input type="url" id="gas-url-field" value="${gasConfig.webAppUrl}" onchange="gasConfig.webAppUrl = this.value.trim(); saveAll();" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-mono" />
                 </div>
 
@@ -5057,25 +5057,13 @@ function initializeSimadinDrive() {
 
                 <div class="grid grid-cols-2 gap-2">
                   <button onclick="testGasPing()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">Test Koneksi</button>
-                  <button onclick="pullAllFromGAS()" class="py-2.5 px-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold cursor-pointer">Tarik dari Sheets</button>
+                  <button onclick="pullAllFromGAS()" class="py-2.5 px-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold cursor-pointer">Tarik dari Google Drive</button>
                   <button onclick="pushClassToGAS()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Sync Kelas (${state.santriClass})</button>
-                  <button onclick="pushAllToGAS()" class="py-2.5 px-3 rounded-xl bg-[#1248b8] hover:bg-[#0b399c] text-white text-xs font-bold cursor-pointer">Kirim Semua Kelas</button>
+                  <button onclick="pushAllToGAS()" class="py-2.5 px-3 rounded-xl bg-[#1248b8] hover:bg-[#0b399c] text-white text-xs font-bold cursor-pointer">Kirim Semua Data</button>
                 </div>
 
                 ${gasConfig.lastSyncTime ? `<div class="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 font-semibold">Sinkronisasi terakhir: ${gasConfig.lastSyncTime}</div>` : ''}
 
-                <div class="pt-3 border-t border-slate-200 space-y-2">
-                  <div class="text-[11px] font-extrabold text-slate-800">Pasang Permanen (Jangan Input Berulang-ulang):</div>
-                  <p class="text-[11px] text-slate-500 leading-snug">Tanam URL backend langsung ke file HTML untuk di-upload ke GitHub/Netlify, atau bagikan Link Auto-Konek ke HP petugas/ustadz.</p>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <button type="button" onclick="downloadHtmlWithEmbeddedBackend()" class="py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold cursor-pointer flex items-center justify-center gap-1.5">
-                      <i data-lucide="download" class="w-3.5 h-3.5"></i> Unduh HTML Permanen
-                    </button>
-                    <button type="button" onclick="copyAutoConnectLink()" class="py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0b399c] border border-blue-200 text-[11px] font-extrabold cursor-pointer flex items-center justify-center gap-1.5">
-                      <i data-lucide="link" class="w-3.5 h-3.5"></i> Salin Link Auto-Konek
-                    </button>
-                  </div>
-                </div>
               </div>
             </div>
 
@@ -5094,16 +5082,7 @@ function initializeSimadinDrive() {
             </div>
           </div>
 
-          <!-- Code.gs Viewer -->
-          <div class="lg:col-span-7 min-w-0 bg-slate-900 rounded-2xl border border-slate-800 shadow-lg overflow-hidden flex flex-col">
-            <div class="px-5 py-3.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
-              <span class="text-xs font-mono font-bold text-emerald-300">Code.gs (5-Sheet Google Apps Script Backend • antrean offline & anti-duplikasi)</span>
-              <button onclick="navigator.clipboard.writeText(FULL_GAS_SCRIPT); showToast('Kode Code.gs berhasil disalin!', 'success');" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">
-                Salin Kode Code.gs
-              </button>
-            </div>
-            <pre class="p-5 text-[11px] font-mono text-emerald-200 overflow-x-auto max-h-[520px] leading-relaxed select-all">${FULL_GAS_SCRIPT.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
-          </div>
+
         </div>
       `;
     }
@@ -6297,19 +6276,10 @@ function initializeSimadinDrive() {
                 <input type="checkbox" ${gasConfig.autoSync ? 'checked' : ''} onchange="gasConfig.autoSync = this.checked; saveAll();" class="rounded text-emerald-600" />
                 <span class="font-bold text-slate-800">Auto-Sync Real-Time Saat Scan NFC / Barcode</span>
               </label>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 <button type="button" onclick="testGasPing()" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold cursor-pointer">Test Koneksi</button>
-                <button type="button" onclick="pullAllFromGAS()" class="py-2 px-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold cursor-pointer">Tarik dari Sheets</button>
+                <button type="button" onclick="pullAllFromGAS()" class="py-2 px-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white font-bold cursor-pointer">Tarik dari Google Drive</button>
                 <button type="button" onclick="pushAllToGAS()" class="py-2 px-3 rounded-xl bg-[#1248b8] hover:bg-[#0b399c] text-white font-bold cursor-pointer">Kirim Semua</button>
-                <button type="button" onclick="switchTab('cloud')" class="py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">Lihat Code.gs</button>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-slate-200">
-                <button type="button" onclick="downloadHtmlWithEmbeddedBackend()" class="py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-extrabold cursor-pointer flex items-center justify-center gap-1.5">
-                  <i data-lucide="download" class="w-4 h-4"></i> Unduh HTML Permanen (Backend Tertanam)
-                </button>
-                <button type="button" onclick="copyAutoConnectLink()" class="py-2.5 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0b399c] border border-blue-200 font-extrabold cursor-pointer flex items-center justify-center gap-1.5">
-                  <i data-lucide="link" class="w-4 h-4"></i> Salin Link Auto-Konek (?gas=...)
-                </button>
               </div>
             </div>
 
