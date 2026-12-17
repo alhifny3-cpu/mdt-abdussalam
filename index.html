@@ -542,6 +542,12 @@ footer{background:var(--mdt-navy)!important}
           <button onclick="switchTab('santri'); toggleMobileSidebar(false);" id="tab-santri" class="nav-tab w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-[#eff5ff] hover:text-[#0b399c] transition cursor-pointer">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="users" aria-hidden="true" class="lucide lucide-users w-4 h-4 shrink-0"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><path d="M16 3.128a4 4 0 0 1 0 7.744"></path><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><circle cx="9" cy="7" r="4"></circle></svg> <span>Santri &amp; Kartu</span>
           </button>
+          <button onclick="switchTab('guru'); toggleMobileSidebar(false);" id="tab-guru" class="nav-tab w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-[#eff5ff] hover:text-[#0b399c] transition cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="user-round-cog" aria-hidden="true" class="lucide lucide-user-round-cog w-4 h-4 shrink-0"><path d="M2 21a8 8 0 0 1 10.434-7.62"></path><circle cx="10" cy="8" r="5"></circle><circle cx="18" cy="18" r="3"></circle><path d="m19.5 14.3-.4.9"></path><path d="m16.9 20.8-.4.9"></path><path d="m21.7 19.5-.9-.4"></path><path d="m15.2 16.9-.9-.4"></path><path d="m21.7 16.5-.9.4"></path><path d="m15.2 19.1-.9.4"></path><path d="m19.5 21.7-.4-.9"></path><path d="m16.9 15.2-.4-.9"></path></svg> <span>Data Guru</span>
+          </button>
+          <button onclick="switchTab('absensi-guru'); toggleMobileSidebar(false);" id="tab-absensi-guru" class="nav-tab w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-[#eff5ff] hover:text-[#0b399c] transition cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="clipboard-check" aria-hidden="true" class="lucide lucide-clipboard-check w-4 h-4 shrink-0"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><path d="m9 14 2 2 4-4"></path></svg> <span>Absensi Guru</span>
+          </button>
           <button onclick="switchTab('nilai'); toggleMobileSidebar(false);" id="tab-nilai" class="nav-tab w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-[#eff5ff] hover:text-[#0b399c] transition cursor-pointer">
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="award" aria-hidden="true" class="lucide lucide-award w-4 h-4 shrink-0"><path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"></path><circle cx="12" cy="8" r="6"></circle></svg> <span>Input Nilai</span>
           </button>
@@ -662,6 +668,8 @@ footer{background:var(--mdt-navy)!important}
         <section id="view-scanner" class="space-y-6 hidden"></section>
         <section id="view-absensi" class="space-y-6 hidden"></section>
         <section id="view-santri" class="space-y-6 hidden"></section>
+        <section id="view-guru" class="space-y-6 hidden"></section>
+        <section id="view-absensi-guru" class="space-y-6 hidden"></section>
         <section id="view-nilai" class="space-y-6 hidden"></section>
         <section id="view-rapor" class="space-y-6 hidden"></section>
         <section id="view-cloud" class="space-y-6 hidden"></section>
@@ -764,7 +772,9 @@ footer{background:var(--mdt-navy)!important}
       RAPOR_DESIGN: 'mdt_abdussalam_rapor_design_v1',
       AUTH: 'mdt_abdussalam_auth_v1',
       SESSION: 'mdt_abdussalam_session_v1',
-      OFFLINE_QUEUE: 'mdt_abdussalam_offline_queue_v1'
+      OFFLINE_QUEUE: 'mdt_abdussalam_offline_queue_v1',
+      TEACHERS: 'mdt_abdussalam_teachers_v1',
+      TEACHER_ATTENDANCE: 'mdt_abdussalam_teacher_attendance_v1'
     };
 
     function buildInitialDatabase() {
@@ -915,6 +925,32 @@ footer{background:var(--mdt-navy)!important}
     }
     let currentSession = null;
 
+    // =========================================================================
+    // 3B. DATA GURU & ABSENSI GURU (SEED RESMI MDT ABDUSSALAM)
+    // =========================================================================
+    const DEFAULT_TEACHERS = [
+      { id: 'GR-001', kode: 'GR-001', name: 'KH. Hifni Hafiluddin MY', gender: 'L', role: 'Pengasuh / Mudir', rombel: '', mapel: 'Kepesantrenan & Pembinaan', phone: '', status: 'Aktif', notes: 'Pimpinan / Pengasuh Pondok Pesantren' },
+      { id: 'GR-002', kode: 'GR-002', name: 'Ustadz Abdul Ghoni', gender: 'L', role: 'Kepala MDT', rombel: '', mapel: 'Manajemen & Pembinaan Madrasah', phone: '', status: 'Aktif', notes: 'Kepala Madrasah Diniyah Takmiliyah' },
+      { id: 'GR-003', kode: 'GR-003', name: 'Ustadz Sopan', gender: 'L', role: 'Wali Kelas', rombel: 'ISTIDAD', mapel: 'Kitab & Diniyah Dasar', phone: '', status: 'Aktif', notes: '' },
+      { id: 'GR-004', kode: 'GR-004', name: 'Ustadz Samhudi', gender: 'L', role: 'Wali Kelas', rombel: 'KELAS 1', mapel: 'Kitab & Diniyah Kelas 1', phone: '', status: 'Aktif', notes: '' },
+      { id: 'GR-005', kode: 'GR-005', name: 'Ustadz Ir. Muhammad Sholeh', gender: 'L', role: 'Wali Kelas', rombel: 'KELAS 2', mapel: 'Kitab & Diniyah Kelas 2', phone: '', status: 'Aktif', notes: '' },
+      { id: 'GR-006', kode: 'GR-006', name: 'Ustadz M. Ali', gender: 'L', role: 'Wali Kelas', rombel: 'KELAS 3', mapel: 'Kitab & Diniyah Kelas 3', phone: '', status: 'Aktif', notes: '' },
+      { id: 'GR-007', kode: 'GR-007', name: 'Ustadz Zainuddin', gender: 'L', role: 'Wali Kelas', rombel: 'KELAS 4', mapel: 'Kitab & Diniyah Kelas 4', phone: '', status: 'Aktif', notes: '' },
+      { id: 'GR-008', kode: 'GR-008', name: 'Ustadz Jufri Ahmad', gender: 'L', role: 'Wali Kelas', rombel: 'KELAS 5', mapel: 'Kitab & Diniyah Kelas 5', phone: '', status: 'Aktif', notes: '' },
+      { id: 'GR-009', kode: 'GR-009', name: 'Ustadz Lutfy', gender: 'L', role: 'Wali Kelas', rombel: 'KELAS 6', mapel: 'Kitab & Diniyah Kelas 6', phone: '', status: 'Aktif', notes: '' },
+      { id: 'GR-010', kode: 'GR-010', name: 'Ustadz Kholil Aziz', gender: 'L', role: 'Wali Kelas', rombel: '1 TSANAWIYAH', mapel: 'Kitab & Diniyah 1 Tsanawiyah', phone: '', status: 'Aktif', notes: '' },
+      { id: 'GR-011', kode: 'GR-011', name: 'Ustadz Ahmad Thosin', gender: 'L', role: 'Wali Kelas', rombel: '2 TSANAWIYAH', mapel: 'Kitab & Diniyah 2 Tsanawiyah', phone: '', status: 'Aktif', notes: '' },
+      { id: 'GR-012', kode: 'GR-012', name: 'Ustadz Sampuji', gender: 'L', role: 'Wali Kelas', rombel: '3 TSANAWIYAH', mapel: 'Kitab & Diniyah 3 Tsanawiyah', phone: '', status: 'Aktif', notes: '' }
+    ];
+    const DEFAULT_TEACHER_ATTENDANCE = {};
+
+    let teachersList = loadJSON(KEYS.TEACHERS, () => JSON.parse(JSON.stringify(DEFAULT_TEACHERS)));
+    if (!Array.isArray(teachersList)) teachersList = JSON.parse(JSON.stringify(DEFAULT_TEACHERS));
+    let teacherAttendance = loadJSON(KEYS.TEACHER_ATTENDANCE, () => ({}));
+    if (!teacherAttendance || typeof teacherAttendance !== 'object' || Array.isArray(teacherAttendance)) {
+      teacherAttendance = {};
+    }
+
     const _initNow = new Date();
     const _initYm = `${_initNow.getFullYear()}-${String(_initNow.getMonth() + 1).padStart(2, '0')}`;
     const _initDate = `${_initYm}-${String(_initNow.getDate()).padStart(2, '0')}`;
@@ -956,6 +992,14 @@ footer{background:var(--mdt-navy)!important}
       raporClass: 'ISTIDAD',
       raporStudentId: 'MDT-IST-001',
       raporBatchPrint: false,
+      // Data Guru & Absensi Guru
+      guruSearch: '',
+      guruRoleFilter: 'ALL',
+      guruStatusFilter: 'ALL',
+      absensiGuruDate: _inDefaultYear ? _initDate : '2026-12-04',
+      absensiGuruSubTab: 'INPUT', // 'INPUT' | 'MATRIKS'
+      guruMatrixOnlyActiveDates: true,
+      guruMatrixSearch: '',
       // Dashboard filter
       warningClassFilter: 'ALL',
       settingsSubTab: 'identitas'
@@ -1044,6 +1088,8 @@ footer{background:var(--mdt-navy)!important}
         localStorage.setItem(KEYS.GAS, JSON.stringify(gasConfig));
         localStorage.setItem(KEYS.CARD_DESIGN, JSON.stringify(cardDesignConfig));
         localStorage.setItem(KEYS.RAPOR_DESIGN, JSON.stringify(raporDesignConfig));
+        localStorage.setItem(KEYS.TEACHERS, JSON.stringify(teachersList));
+        localStorage.setItem(KEYS.TEACHER_ATTENDANCE, JSON.stringify(teacherAttendance));
         const statusEl = document.getElementById('storage-status');
         if (statusEl) {
           const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -1880,6 +1926,9 @@ footer{background:var(--mdt-navy)!important}
                 }).join('')}
               </div>
             </div>
+
+            <!-- Ringkasan Data Guru & Absensi Guru -->
+            ${typeof renderDashboardTeacherCard === 'function' ? renderDashboardTeacherCard(monthLabel) : ''}
 
             <!-- Cloud & System Info Card -->
             <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5">
@@ -5409,7 +5458,7 @@ function initializeSimadinDrive() {
       saveAll(false);
 
       const clone = document.documentElement.cloneNode(true);
-      ['view-dashboard', 'view-scanner', 'view-absensi', 'view-santri', 'view-nilai', 'view-rapor', 'view-cloud', 'view-pengaturan'].forEach(id => {
+      ['view-dashboard', 'view-scanner', 'view-absensi', 'view-santri', 'view-guru', 'view-absensi-guru', 'view-nilai', 'view-rapor', 'view-cloud', 'view-pengaturan'].forEach(id => {
         const sec = clone.querySelector('#' + id);
         if (sec) {
           sec.innerHTML = '';
@@ -5494,6 +5543,8 @@ function initializeSimadinDrive() {
           appData = parsed.appData;
           if (parsed.schoolConfig) schoolConfig = parsed.schoolConfig;
           if (parsed.subjectsList) subjectsList = parsed.subjectsList;
+          if (Array.isArray(parsed.teachersList)) teachersList = parsed.teachersList;
+          if (parsed.teacherAttendance && typeof parsed.teacherAttendance === 'object') teacherAttendance = parsed.teacherAttendance;
           saveAll(true);
           renderCurrentTab();
           showToast('Seluruh data berhasil direstore dari file Backup JSON!', 'success');
@@ -5509,7 +5560,9 @@ function initializeSimadinDrive() {
         schoolConfig,
         subjectsList,
         cardDesignConfig,
-        raporDesignConfig
+        raporDesignConfig,
+        teachersList,
+        teacherAttendance
       };
     }
 
@@ -5522,6 +5575,14 @@ function initializeSimadinDrive() {
       if (settings.authConfig && Array.isArray(settings.authConfig.users)) {
         authConfig = settings.authConfig;
         saveAuthConfig();
+      }
+      if (Array.isArray(settings.teachersList) && settings.teachersList.length) {
+        teachersList = settings.teachersList;
+        localStorage.setItem(KEYS.TEACHERS, JSON.stringify(teachersList));
+      }
+      if (settings.teacherAttendance && typeof settings.teacherAttendance === 'object' && !Array.isArray(settings.teacherAttendance)) {
+        teacherAttendance = settings.teacherAttendance;
+        localStorage.setItem(KEYS.TEACHER_ATTENDANCE, JSON.stringify(teacherAttendance));
       }
     }
 
@@ -5883,13 +5944,13 @@ function initializeSimadinDrive() {
     }
 
     function updateSidebarRoleVisibility(role) {
-      const restrictedForPiket = ['santri', 'nilai', 'rapor', 'cloud', 'pengaturan'];
+      const restrictedForPiket = ['santri', 'guru', 'nilai', 'rapor', 'cloud', 'pengaturan'];
       restrictedForPiket.forEach(t => {
         const btn = document.getElementById('tab-' + t);
         if (btn) btn.classList.toggle('hidden', role === 'PIKET' || role === 'GUEST');
       });
       if (role === 'GUEST') {
-        ['scanner', 'absensi'].forEach(t => {
+        ['scanner', 'absensi', 'absensi-guru'].forEach(t => {
           const btn = document.getElementById('tab-' + t);
           if (btn) btn.classList.add('hidden');
         });
@@ -6641,7 +6702,7 @@ function initializeSimadinDrive() {
         showToast('Silakan login terlebih dahulu untuk menggunakan aplikasi.', 'warning');
         return;
       }
-      if (activeUser.role === 'PIKET' && !['dashboard', 'scanner', 'absensi'].includes(tabName)) {
+      if (activeUser.role === 'PIKET' && !['dashboard', 'scanner', 'absensi', 'absensi-guru'].includes(tabName)) {
         showToast('Akses terbatas untuk Petugas Piket. Login sebagai Ustadz atau Admin untuk membuka menu ini.', 'warning');
         return;
       }
@@ -6649,7 +6710,7 @@ function initializeSimadinDrive() {
         stopQrCameraStream();
       }
       state.activeTab = tabName;
-      const tabs = ['dashboard', 'scanner', 'absensi', 'santri', 'nilai', 'rapor', 'cloud', 'pengaturan'];
+      const tabs = ['dashboard', 'scanner', 'absensi', 'santri', 'guru', 'absensi-guru', 'nilai', 'rapor', 'cloud', 'pengaturan'];
       tabs.forEach(t => {
         const btn = document.getElementById(`tab-${t}`);
         const sec = document.getElementById(`view-${t}`);
@@ -6674,11 +6735,978 @@ function importGradesExcel(){if(!requireXLSX())return;const inp=document.createE
 function openNfcCardManagerModal(){let html="<div class='p-5'><h3 class='text-lg font-extrabold mb-1'>Blokir & Ganti Kartu NFC</h3><p class='text-xs text-slate-500 mb-3'>Kartu lama dinonaktifkan; riwayat absensi tetap tersimpan.</p><div class='max-h-[55vh] overflow-auto space-y-2'>";Object.entries(appData).forEach(([ck,cl])=>cl.students.forEach(st=>{if(!st.nfc_uid&&!(st.nfc_cards||[]).length)return;html+="<div class='border rounded-xl p-3 flex flex-wrap justify-between gap-2'><div><b>"+st.name+"</b><div class='text-xs text-slate-500'>"+ck+" • "+(st.nis||st.id)+"</div><div class='text-xs'>UID aktif: "+(st.nfc_uid||"Tidak ada")+"</div></div><div><button onclick=\"replaceStudentNfcCard('"+ck+"','"+st.id+"')\" class='px-3 py-2 rounded-lg bg-sky-700 text-white text-xs'>Ganti/Daftarkan</button> "+(st.nfc_uid?"<button onclick=\"blockStudentNfcCard('"+ck+"','"+st.id+"')\" class='px-3 py-2 rounded-lg bg-rose-600 text-white text-xs'>Blokir</button>":"")+"</div></div>";}));html+="</div><button onclick='closeModal()' class='mt-4 px-4 py-2 rounded-xl bg-slate-100 text-xs'>Tutup</button></div>";openModal(html);}
 function blockStudentNfcCard(ck,id){const st=appData[ck]&&appData[ck].students.find(x=>x.id===id);if(!st||!st.nfc_uid)return;if(!confirm("Blokir kartu "+st.nfc_uid+" milik "+st.name+"?"))return;if(!Array.isArray(st.nfc_cards))st.nfc_cards=[];st.nfc_cards.push({uid:st.nfc_uid,status:"Diblokir/Hilang",blockedAt:new Date().toISOString()});st.nfc_uid="";saveAll();openNfcCardManagerModal();showToast("Kartu lama diblokir. Riwayat absensi tetap tersimpan.","success");}
 function replaceStudentNfcCard(ck,id){const st=appData[ck]&&appData[ck].students.find(x=>x.id===id);if(!st)return;const val=prompt("Masukkan UID kartu NFC baru untuk "+st.name+":","");if(val===null)return;const uid=val.trim().toUpperCase();if(!uid){showToast("UID tidak boleh kosong.","error");return;}const duplicate=findStudentByCode(uid);if(duplicate&&duplicate.student.id!==st.id){showToast("UID sudah terdaftar pada santri lain.","error");return;}if(!Array.isArray(st.nfc_cards))st.nfc_cards=[];if(st.nfc_uid&&st.nfc_uid!==uid)st.nfc_cards.push({uid:st.nfc_uid,status:"Diganti",replacedAt:new Date().toISOString()});st.nfc_cards=st.nfc_cards.filter(c=>c.uid!==uid);st.nfc_cards.push({uid:uid,status:"Aktif",registeredAt:new Date().toISOString()});st.nfc_uid=uid;saveAll();openNfcCardManagerModal();showToast("Kartu baru berhasil dipasangkan ke "+st.name+".","success");}
+
+    // =========================================================================
+    // MODUL DATA GURU & ABSENSI GURU (TERINTEGRASI DRIVE / LOCALSTORAGE / EXCEL)
+    // =========================================================================
+    const TEACHER_ROLES = ['Pengasuh / Mudir', 'Kepala MDT', 'Wali Kelas', 'Guru Mapel', 'Staf Piket'];
+    const TEACHER_ATT_CYCLE = ['', 'H', 'I', 'S', 'A'];
+
+    function guruEsc(str) {
+      return String(str === null || str === undefined ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeTeacherRecord(raw, idx = 0) {
+      const id = String(raw?.id || raw?.kode || `GR-${String(idx + 1).padStart(3, '0')}`).trim();
+      return {
+        id,
+        kode: String(raw?.kode || id).trim(),
+        name: String(raw?.name || '').trim(),
+        gender: (String(raw?.gender || 'L').toUpperCase() === 'P') ? 'P' : 'L',
+        role: String(raw?.role || 'Guru Mapel').trim(),
+        rombel: String(raw?.rombel || '').trim(),
+        mapel: String(raw?.mapel || '').trim(),
+        phone: String(raw?.phone || '').trim(),
+        status: (String(raw?.status || 'Aktif').toLowerCase() === 'nonaktif') ? 'Nonaktif' : 'Aktif',
+        notes: String(raw?.notes || '').trim()
+      };
+    }
+
+    function getNextTeacherCode() {
+      let maxNum = 0;
+      teachersList.forEach(t => {
+        const m = String(t.kode || t.id || '').match(/(\d+)$/);
+        if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+      });
+      return `GR-${String(maxNum + 1).padStart(3, '0')}`;
+    }
+
+    function getTeacherRec(teacherId, dateStr) {
+      const map = teacherAttendance[teacherId];
+      if (!map || typeof map !== 'object') return null;
+      const val = map[dateStr];
+      if (!val) return null;
+      if (typeof val === 'string') return { status: val.toUpperCase(), time: '', note: '' };
+      if (typeof val === 'object' && val.status) {
+        return {
+          status: String(val.status).toUpperCase(),
+          time: String(val.time || ''),
+          note: String(val.note || '')
+        };
+      }
+      return null;
+    }
+
+    function setTeacherRec(teacherId, dateStr, status, time = null, note = null) {
+      if (!teacherAttendance[teacherId] || typeof teacherAttendance[teacherId] !== 'object') {
+        teacherAttendance[teacherId] = {};
+      }
+      const cleanStatus = String(status || '').toUpperCase();
+      if (!['H', 'I', 'S', 'A'].includes(cleanStatus)) {
+        delete teacherAttendance[teacherId][dateStr];
+        if (Object.keys(teacherAttendance[teacherId]).length === 0) {
+          delete teacherAttendance[teacherId];
+        }
+        return;
+      }
+      const prev = getTeacherRec(teacherId, dateStr) || { status: cleanStatus, time: '', note: '' };
+      teacherAttendance[teacherId][dateStr] = {
+        status: cleanStatus,
+        time: time !== null ? String(time).trim() : (prev.time || ''),
+        note: note !== null ? String(note).trim() : (prev.note || '')
+      };
+    }
+
+    function getTeacherMonthStats(teacherId, yearMonth) {
+      const dates = getDatesInMonth(yearMonth);
+      let H = 0, I = 0, S = 0, A = 0;
+      dates.forEach(d => {
+        const rec = getTeacherRec(teacherId, d);
+        if (!rec) return;
+        if (rec.status === 'H') H++;
+        else if (rec.status === 'I') I++;
+        else if (rec.status === 'S') S++;
+        else if (rec.status === 'A') A++;
+      });
+      const total = H + I + S + A;
+      const pct = total > 0 ? (H / total) * 100 : null;
+      return { H, I, S, A, total, pct };
+    }
+
+    function getTeacherActiveDatesInMonth(yearMonth) {
+      const prefix = yearMonth + '-';
+      const set = new Set();
+      Object.values(teacherAttendance).forEach(map => {
+        if (!map || typeof map !== 'object') return;
+        Object.keys(map).forEach(d => {
+          if (d.startsWith(prefix)) set.add(d);
+        });
+      });
+      return Array.from(set).sort();
+    }
+
+    function getTeacherPredicate(pct) {
+      if (pct === null) return { label: 'Belum ada data', cls: 'bg-slate-100 text-slate-500' };
+      if (pct >= 90) return { label: 'Sangat Baik', cls: 'bg-emerald-100 text-emerald-700' };
+      if (pct >= 80) return { label: 'Baik', cls: 'bg-sky-100 text-sky-700' };
+      if (pct >= 70) return { label: 'Cukup', cls: 'bg-amber-100 text-amber-700' };
+      return { label: 'Perlu Pembinaan', cls: 'bg-rose-100 text-rose-700' };
+    }
+
+    function renderDashboardTeacherCard(monthLabel) {
+      const total = teachersList.length;
+      const aktif = teachersList.filter(t => t.status === 'Aktif');
+      const todayIso = state.absensiGuruDate || _initDate;
+      let hadirHariIni = 0;
+      let tercatatHariIni = 0;
+      let sumH = 0, sumAll = 0;
+      aktif.forEach(t => {
+        const rec = getTeacherRec(t.id, todayIso);
+        if (rec) {
+          tercatatHariIni++;
+          if (rec.status === 'H') hadirHariIni++;
+        }
+        const st = getTeacherMonthStats(t.id, state.selectedMonth);
+        sumH += st.H;
+        sumAll += st.total;
+      });
+      const pctBulan = sumAll > 0 ? ((sumH / sumAll) * 100).toFixed(1) + '%' : 'Belum';
+      const pillCls = sumAll === 0
+        ? 'bg-slate-100 text-slate-600'
+        : (sumH / sumAll) >= 0.85 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700';
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-extrabold text-slate-900">Dewan Guru &amp; Absensi</h3>
+            <span class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold ${pillCls}">${pctBulan}</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center mb-3">
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="text-lg font-extrabold text-slate-900 leading-none">${total}</div>
+              <div class="text-[10px] font-semibold text-slate-500 mt-1">Total Guru</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-emerald-50/80 border border-emerald-100">
+              <div class="text-lg font-extrabold text-emerald-700 leading-none">${hadirHariIni}</div>
+              <div class="text-[10px] font-semibold text-emerald-700 mt-1">Hadir (${formatDateShort(todayIso).split(' ')[0]})</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-blue-50/80 border border-blue-100">
+              <div class="text-lg font-extrabold text-[#1248b8] leading-none">${tercatatHariIni}/${aktif.length}</div>
+              <div class="text-[10px] font-semibold text-[#1248b8] mt-1">Terabsen</div>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500 mb-3">Periode rekap: <strong>${monthLabel}</strong> (${sumAll} entri tercatat).</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="switchTab('guru')" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition">
+              <i data-lucide="user-round-cog" class="w-3.5 h-3.5"></i> Data Guru
+            </button>
+            <button onclick="switchTab('absensi-guru')" class="py-2 px-3 rounded-xl bg-[#16866b] hover:bg-[#116b55] text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition">
+              <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i> Absensi Guru
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderGuruView() {
+      const container = document.getElementById('view-guru');
+      if (!container) return;
+
+      const total = teachersList.length;
+      const aktif = teachersList.filter(t => t.status === 'Aktif').length;
+      const waliCount = teachersList.filter(t => String(t.role).toLowerCase().includes('wali kelas')).length;
+      const nonWali = total - waliCount;
+
+      const q = (state.guruSearch || '').toLowerCase().trim();
+      const filtered = teachersList.filter(t => {
+        if (state.guruRoleFilter !== 'ALL' && t.role !== state.guruRoleFilter) return false;
+        if (state.guruStatusFilter !== 'ALL' && t.status !== state.guruStatusFilter) return false;
+        if (q) {
+          const hay = `${t.kode} ${t.name} ${t.role} ${t.rombel} ${t.mapel} ${t.phone}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const roleCounts = Array.from(new Set([...TEACHER_ROLES, ...teachersList.map(t => t.role).filter(Boolean)]));
+
+      container.innerHTML = `
+        <div class="bg-gradient-to-r from-[#102b36] via-[#134e4a] to-[#16866b] rounded-3xl p-5 sm:p-6 text-white shadow-lg flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-[11px] font-bold tracking-wide uppercase">
+              <i data-lucide="user-round-cog" class="w-3.5 h-3.5"></i> Direktori Dewan Guru
+            </span>
+            <h2 class="text-xl sm:text-2xl font-extrabold mt-2 leading-tight">Data Guru &amp; Pimpinan Madrasah</h2>
+            <p class="text-xs sm:text-sm text-emerald-100 mt-1">Kelola identitas pimpinan, wali kelas, dan ustadz/ustadzah pengajar. Tersinkron otomatis ke Google Drive.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="syncTeachersFromSchoolConfig()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Tarik dari Pengaturan
+            </button>
+            <button onclick="openTeacherFormModal()" class="px-4 py-2 rounded-xl bg-white text-[#102b36] hover:bg-emerald-50 text-xs font-extrabold flex items-center gap-1.5 shadow cursor-pointer transition">
+              <i data-lucide="plus" class="w-4 h-4"></i> Guru Baru
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Total Guru</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1">${total}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Terdaftar di direktori</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-emerald-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold text-emerald-700 uppercase tracking-wide">Status Aktif</div>
+            <div class="text-2xl font-extrabold text-emerald-700 mt-1">${aktif}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${total - aktif} nonaktif</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-blue-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold text-[#1248b8] uppercase tracking-wide">Wali Kelas</div>
+            <div class="text-2xl font-extrabold text-[#1248b8] mt-1">${waliCount}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Pembina rombel aktif</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold text-amber-700 uppercase tracking-wide">Pimpinan / Non-Wali</div>
+            <div class="text-2xl font-extrabold text-amber-700 mt-1">${nonWali}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Pengasuh, Kepala &amp; Mapel</div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2 flex-1">
+              <div class="relative flex-1 min-w-[200px] max-w-xs">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input type="text" value="${guruEsc(state.guruSearch)}" oninput="state.guruSearch = this.value; renderGuruTableBodyOnly();" placeholder="Cari nama, kode, rombel, mapel..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#16866b]/30 focus:border-[#16866b]" />
+              </div>
+              <select onchange="state.guruRoleFilter = this.value; renderGuruView(); lucide.createIcons();" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 bg-white">
+                <option value="ALL" ${state.guruRoleFilter === 'ALL' ? 'selected' : ''}>Semua Jabatan</option>
+                ${roleCounts.map(r => `<option value="${guruEsc(r)}" ${state.guruRoleFilter === r ? 'selected' : ''}>${guruEsc(r)}</option>`).join('')}
+              </select>
+              <select onchange="state.guruStatusFilter = this.value; renderGuruView(); lucide.createIcons();" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 bg-white">
+                <option value="ALL" ${state.guruStatusFilter === 'ALL' ? 'selected' : ''}>Semua Status</option>
+                <option value="Aktif" ${state.guruStatusFilter === 'Aktif' ? 'selected' : ''}>Aktif</option>
+                <option value="Nonaktif" ${state.guruStatusFilter === 'Nonaktif' ? 'selected' : ''}>Nonaktif</option>
+              </select>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="downloadTeacherCsvTemplate()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Template CSV
+              </button>
+              <label class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i> Impor CSV
+                <input type="file" accept=".csv" class="hidden" onchange="importTeachersCSV(event)" />
+              </label>
+              <button onclick="exportTeachersCSV()" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> CSV
+              </button>
+              <button onclick="exportTeachersExcel()" class="px-3 py-2 rounded-xl bg-[#0b399c] hover:bg-[#092d7c] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="sheet" class="w-3.5 h-3.5"></i> Excel
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 uppercase text-[11px] font-extrabold border-b border-slate-200">
+                  <th class="px-3.5 py-3">Kode</th>
+                  <th class="px-3.5 py-3">Nama Guru</th>
+                  <th class="px-3.5 py-3">Jabatan</th>
+                  <th class="px-3.5 py-3">Rombel Binaan</th>
+                  <th class="px-3.5 py-3">Mata Pelajaran</th>
+                  <th class="px-3.5 py-3">No. HP</th>
+                  <th class="px-3.5 py-3 text-center">Status</th>
+                  <th class="px-3.5 py-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="guru-table-body" class="divide-y divide-slate-100">
+                ${buildGuruTableRowsHtml(filtered)}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function buildGuruTableRowsHtml(rows) {
+      if (!rows.length) {
+        return `<tr><td colspan="8" class="px-4 py-10 text-center text-slate-500">Tidak ada data guru yang sesuai filter.</td></tr>`;
+      }
+      return rows.map(t => {
+        const isAktif = t.status === 'Aktif';
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="px-3.5 py-3 font-mono font-bold text-slate-700 whitespace-nowrap">${guruEsc(t.kode)}</td>
+            <td class="px-3.5 py-3">
+              <div class="font-extrabold text-slate-900">${guruEsc(t.name)}</div>
+              <div class="text-[10px] text-slate-500">${t.gender === 'P' ? 'Perempuan (Ustadzah)' : 'Laki-laki (Ustadz)'}${t.notes ? ' • ' + guruEsc(t.notes) : ''}</div>
+            </td>
+            <td class="px-3.5 py-3 whitespace-nowrap">
+              <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-[#1248b8] font-bold text-[11px]">${guruEsc(t.role)}</span>
+            </td>
+            <td class="px-3.5 py-3 font-semibold text-slate-700 whitespace-nowrap">${t.rombel ? guruEsc(t.rombel) : '<span class="text-slate-400">-</span>'}</td>
+            <td class="px-3.5 py-3 text-slate-600">${t.mapel ? guruEsc(t.mapel) : '<span class="text-slate-400">-</span>'}</td>
+            <td class="px-3.5 py-3 font-mono text-slate-600 whitespace-nowrap">${t.phone ? guruEsc(t.phone) : '<span class="text-slate-400">-</span>'}</td>
+            <td class="px-3.5 py-3 text-center whitespace-nowrap">
+              <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold ${isAktif ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${guruEsc(t.status)}</span>
+            </td>
+            <td class="px-3.5 py-3 text-right whitespace-nowrap">
+              <button onclick="openTeacherFormModal('${guruEsc(t.id)}')" class="p-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 cursor-pointer mr-1" title="Edit">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="confirmDeleteTeacher('${guruEsc(t.id)}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer" title="Hapus">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderGuruTableBodyOnly() {
+      const tbody = document.getElementById('guru-table-body');
+      if (!tbody) return;
+      const q = (state.guruSearch || '').toLowerCase().trim();
+      const filtered = teachersList.filter(t => {
+        if (state.guruRoleFilter !== 'ALL' && t.role !== state.guruRoleFilter) return false;
+        if (state.guruStatusFilter !== 'ALL' && t.status !== state.guruStatusFilter) return false;
+        if (q) {
+          const hay = `${t.kode} ${t.name} ${t.role} ${t.rombel} ${t.mapel} ${t.phone}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      tbody.innerHTML = buildGuruTableRowsHtml(filtered);
+      lucide.createIcons();
+    }
+
+    function openTeacherFormModal(editId = '') {
+      const existing = editId ? teachersList.find(t => t.id === editId) : null;
+      const classKeys = Object.keys(appData || {});
+      const data = existing || {
+        id: '',
+        kode: getNextTeacherCode(),
+        name: '',
+        gender: 'L',
+        role: 'Wali Kelas',
+        rombel: '',
+        mapel: '',
+        phone: '',
+        status: 'Aktif',
+        notes: ''
+      };
+      openModal(`
+        <div class="p-5 sm:p-6 max-w-lg mx-auto">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <i data-lucide="${existing ? 'pencil' : 'user-plus'}" class="w-4 h-4 text-[#16866b]"></i>
+              ${existing ? 'Edit Data Guru' : 'Tambah Guru Baru'}
+            </h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <form onsubmit="submitTeacherForm(event, '${guruEsc(editId)}')" class="space-y-3 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Kode Guru</label>
+                <input type="text" id="tg-kode" value="${guruEsc(data.kode)}" required class="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono font-bold" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block font-bold text-slate-700 mb-1">Nama Lengkap *</label>
+                <input type="text" id="tg-name" value="${guruEsc(data.name)}" required placeholder="Contoh: Ustadz H. Ahmad" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-semibold" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Jenis Kelamin</label>
+                <select id="tg-gender" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white font-semibold">
+                  <option value="L" ${data.gender === 'L' ? 'selected' : ''}>Laki-laki (Ustadz)</option>
+                  <option value="P" ${data.gender === 'P' ? 'selected' : ''}>Perempuan (Ustadzah)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Jabatan</label>
+                <select id="tg-role" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white font-semibold">
+                  ${TEACHER_ROLES.map(r => `<option value="${guruEsc(r)}" ${data.role === r ? 'selected' : ''}>${guruEsc(r)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Rombel Binaan</label>
+                <select id="tg-rombel" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white font-semibold">
+                  <option value="">-- Tidak ada / Umum --</option>
+                  ${classKeys.map(ck => `<option value="${guruEsc(ck)}" ${data.rombel === ck ? 'selected' : ''}>${guruEsc(ck)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Status</label>
+                <select id="tg-status" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white font-semibold">
+                  <option value="Aktif" ${data.status === 'Aktif' ? 'selected' : ''}>Aktif</option>
+                  <option value="Nonaktif" ${data.status === 'Nonaktif' ? 'selected' : ''}>Nonaktif</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Mata Pelajaran</label>
+                <input type="text" id="tg-mapel" value="${guruEsc(data.mapel)}" placeholder="Contoh: Nahwu, Fiqih" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">No. HP / WhatsApp</label>
+                <input type="text" id="tg-phone" value="${guruEsc(data.phone)}" placeholder="08xxxxxxxxxx" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono" />
+              </div>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Catatan (Opsional)</label>
+              <input type="text" id="tg-notes" value="${guruEsc(data.notes)}" placeholder="Keterangan tambahan" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+            </div>
+            <div class="pt-2 flex justify-end gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 cursor-pointer">Batal</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-[#16866b] hover:bg-[#116b55] font-extrabold text-white cursor-pointer">${existing ? 'Simpan Perubahan' : 'Tambahkan Guru'}</button>
+            </div>
+          </form>
+        </div>
+      `);
+    }
+
+    function submitTeacherForm(e, editId) {
+      e.preventDefault();
+      const kode = (document.getElementById('tg-kode')?.value || '').trim();
+      const name = (document.getElementById('tg-name')?.value || '').trim();
+      if (!name) { showToast('Nama guru wajib diisi.', 'warning'); return; }
+      const payload = normalizeTeacherRecord({
+        id: editId || kode || getNextTeacherCode(),
+        kode: kode || getNextTeacherCode(),
+        name,
+        gender: document.getElementById('tg-gender')?.value || 'L',
+        role: document.getElementById('tg-role')?.value || 'Guru Mapel',
+        rombel: document.getElementById('tg-rombel')?.value || '',
+        status: document.getElementById('tg-status')?.value || 'Aktif',
+        mapel: document.getElementById('tg-mapel')?.value || '',
+        phone: document.getElementById('tg-phone')?.value || '',
+        notes: document.getElementById('tg-notes')?.value || ''
+      });
+      if (editId) {
+        const idx = teachersList.findIndex(t => t.id === editId);
+        if (idx >= 0) teachersList[idx] = { ...teachersList[idx], ...payload, id: editId };
+      } else {
+        let newId = payload.id;
+        if (teachersList.some(t => t.id === newId)) newId = getNextTeacherCode();
+        teachersList.push({ ...payload, id: newId, kode: payload.kode || newId });
+      }
+      saveAll(false);
+      closeModal();
+      renderGuruView();
+      lucide.createIcons();
+      showToast(editId ? `Data ${name} diperbarui.` : `Guru ${name} berhasil ditambahkan.`, 'success');
+    }
+
+    function confirmDeleteTeacher(id) {
+      const t = teachersList.find(x => x.id === id);
+      if (!t) return;
+      requireAdminPin(() => {
+        openModal(`
+          <div class="p-6 max-w-sm mx-auto">
+            <h3 class="text-base font-extrabold text-slate-900 mb-2">Hapus Data Guru?</h3>
+            <p class="text-xs text-slate-600 mb-4">Hapus <strong>${guruEsc(t.name)}</strong> (${guruEsc(t.kode)}) dari direktori? Riwayat absensinya juga akan dihapus.</p>
+            <div class="flex justify-end gap-2">
+              <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 cursor-pointer">Batal</button>
+              <button onclick="deleteTeacherConfirmed('${guruEsc(id)}')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-rose-600 text-white cursor-pointer">Ya, Hapus</button>
+            </div>
+          </div>
+        `);
+      }, `menghapus guru ${t.name}`);
+    }
+
+    function deleteTeacherConfirmed(id) {
+      teachersList = teachersList.filter(t => t.id !== id);
+      delete teacherAttendance[id];
+      saveAll(false);
+      closeModal();
+      renderGuruView();
+      lucide.createIcons();
+      showToast('Data guru berhasil dihapus.', 'success');
+    }
+
+    function syncTeachersFromSchoolConfig() {
+      const normName = s => String(s || '').toLowerCase().replace(/^ustadz(ah)?\.?\s*/i, '').replace(/\s+/g, ' ').trim();
+      let added = 0;
+      const upsertCandidate = (rawName, role, rombel = '') => {
+        const clean = String(rawName || '').trim();
+        if (!clean) return;
+        const targetNorm = normName(clean);
+        const found = teachersList.find(t => normName(t.name) === targetNorm);
+        if (found) {
+          if (rombel && !found.rombel) found.rombel = rombel;
+          return;
+        }
+        const code = getNextTeacherCode();
+        teachersList.push(normalizeTeacherRecord({
+          id: code, kode: code, name: clean, gender: 'L', role, rombel, mapel: rombel ? `Diniyah ${rombel}` : '', phone: '', status: 'Aktif'
+        }));
+        added++;
+      };
+      upsertCandidate(schoolConfig.pengasuh, 'Pengasuh / Mudir', '');
+      upsertCandidate(schoolConfig.kepalaMadrasah, 'Kepala MDT', '');
+      Object.entries(schoolConfig.waliKelas || {}).forEach(([rombel, nm]) => upsertCandidate(nm, 'Wali Kelas', rombel));
+      saveAll(false);
+      renderGuruView();
+      lucide.createIcons();
+      showToast(added > 0 ? `${added} guru baru berhasil ditarik dari Pengaturan.` : 'Semua pimpinan & wali kelas dari Pengaturan sudah terdaftar.', 'success');
+    }
+
+    function parseCsvLine(line) {
+      const out = [];
+      let cur = '', inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+          out.push(cur); cur = '';
+        } else cur += ch;
+      }
+      out.push(cur);
+      return out.map(s => s.trim());
+    }
+
+    function downloadTeacherCsvTemplate() {
+      const rows = [
+        'Kode,Nama,Gender,Jabatan,Rombel,Mapel,No_HP,Status,Catatan',
+        'GR-013,Ustadz Ahmad Fauzi,L,Guru Mapel,,Nahwu & Shorof,081234567890,Aktif,Pengajar tambahan'
+      ];
+      const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'TEMPLATE_DATA_GURU_SIMADIN.csv'; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importTeachersCSV(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const text = String(ev.target.result || '').replace(/^\uFEFF/, '');
+          const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+          if (lines.length < 2) throw new Error('File CSV kosong.');
+          const headers = parseCsvLine(lines[0]).map(h => h.toLowerCase());
+          const idx = (names) => headers.findIndex(h => names.includes(h));
+          const iKode = idx(['kode', 'id', 'kode_guru']);
+          const iNama = idx(['nama', 'name', 'nama_guru', 'nama lengkap']);
+          const iGen = idx(['gender', 'l/p', 'jk', 'jenis_kelamin']);
+          const iRole = idx(['jabatan', 'role', 'posisi']);
+          const iRombel = idx(['rombel', 'kelas', 'rombel_binaan']);
+          const iMapel = idx(['mapel', 'mata_pelajaran', 'mata pelajaran']);
+          const iHp = idx(['no_hp', 'hp', 'phone', 'wa', 'telepon']);
+          const iStatus = idx(['status']);
+          const iNote = idx(['catatan', 'notes', 'keterangan']);
+          if (iNama < 0) throw new Error('Kolom "Nama" tidak ditemukan di CSV.');
+          let added = 0, updated = 0;
+          for (let r = 1; r < lines.length; r++) {
+            const cols = parseCsvLine(lines[r]);
+            const name = (cols[iNama] || '').trim();
+            if (!name) continue;
+            const kode = iKode >= 0 ? (cols[iKode] || '').trim() : '';
+            const rec = normalizeTeacherRecord({
+              id: kode || getNextTeacherCode(),
+              kode: kode || getNextTeacherCode(),
+              name,
+              gender: iGen >= 0 ? cols[iGen] : 'L',
+              role: iRole >= 0 && cols[iRole] ? cols[iRole] : 'Guru Mapel',
+              rombel: iRombel >= 0 ? cols[iRombel] : '',
+              mapel: iMapel >= 0 ? cols[iMapel] : '',
+              phone: iHp >= 0 ? cols[iHp] : '',
+              status: iStatus >= 0 && cols[iStatus] ? cols[iStatus] : 'Aktif',
+              notes: iNote >= 0 ? cols[iNote] : ''
+            });
+            const existingIdx = teachersList.findIndex(t =>
+              (kode && (t.kode === kode || t.id === kode)) || t.name.toLowerCase() === name.toLowerCase()
+            );
+            if (existingIdx >= 0) {
+              teachersList[existingIdx] = { ...teachersList[existingIdx], ...rec, id: teachersList[existingIdx].id };
+              updated++;
+            } else {
+              teachersList.push(rec);
+              added++;
+            }
+          }
+          saveAll(false);
+          renderGuruView();
+          lucide.createIcons();
+          showToast(`Impor guru selesai: ${added} baru, ${updated} diperbarui.`, 'success');
+        } catch (err) {
+          showToast('Gagal impor CSV guru: ' + err.message, 'error');
+        } finally {
+          e.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function exportTeachersCSV() {
+      const headers = ['Kode', 'Nama', 'Gender', 'Jabatan', 'Rombel', 'Mapel', 'No_HP', 'Status', 'Catatan'];
+      const esc = v => `"${String(v || '').replace(/"/g, '""')}"`;
+      const rows = [headers.join(',')];
+      teachersList.forEach(t => {
+        rows.push([t.kode, t.name, t.gender, t.role, t.rombel, t.mapel, t.phone, t.status, t.notes].map(esc).join(','));
+      });
+      const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'DATA_GURU_MDT_ABDUSSALAM.csv'; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportTeachersExcel() {
+      const rows = teachersList.map(t => ({
+        Kode: t.kode, Nama: t.name, Gender: t.gender, Jabatan: t.role,
+        Rombel: t.rombel, Mapel: t.mapel, No_HP: t.phone, Status: t.status, Catatan: t.notes
+      }));
+      downloadWorkbook(rows, 'DATA_GURU_MDT_ABDUSSALAM.xlsx', 'Data Guru');
+    }
+
+    function renderAbsensiGuruView() {
+      const container = document.getElementById('view-absensi-guru');
+      if (!container) return;
+
+      const month = state.selectedMonth;
+      const monthLabel = formatMonthLabel(month);
+      if (!state.absensiGuruDate || !state.absensiGuruDate.startsWith(month + '-')) {
+        state.absensiGuruDate = _initDate.startsWith(month + '-') ? _initDate : `${month}-01`;
+      }
+      const curDate = state.absensiGuruDate;
+      const activeTeachers = teachersList.filter(t => t.status === 'Aktif');
+      const allDates = getDatesInMonth(month);
+      const activeDates = getTeacherActiveDatesInMonth(month);
+
+      let hadirToday = 0, tercatatToday = 0, sumH = 0, sumAll = 0;
+      activeTeachers.forEach(t => {
+        const rec = getTeacherRec(t.id, curDate);
+        if (rec) {
+          tercatatToday++;
+          if (rec.status === 'H') hadirToday++;
+        }
+        const st = getTeacherMonthStats(t.id, month);
+        sumH += st.H;
+        sumAll += st.total;
+      });
+      const pctMonth = sumAll > 0 ? ((sumH / sumAll) * 100).toFixed(1) + '%' : 'Belum';
+
+      container.innerHTML = `
+        <div class="bg-gradient-to-r from-[#0b399c] via-[#1248b8] to-[#16866b] rounded-3xl p-5 sm:p-6 text-white shadow-lg flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-[11px] font-bold tracking-wide uppercase">
+              <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i> Kehadiran Dewan Guru
+            </span>
+            <h2 class="text-xl sm:text-2xl font-extrabold mt-2 leading-tight">Absensi Guru — ${monthLabel}</h2>
+            <p class="text-xs sm:text-sm text-blue-100 mt-1">Input harian &amp; rekap matriks bulanan ustadz/ustadzah. Klik sel matriks untuk mengubah status dengan cepat.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportTeacherAttendanceCSV()" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> CSV
+            </button>
+            <button onclick="importTeacherAttendanceExcel()" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> Import Excel
+            </button>
+            <button onclick="exportTeacherAttendanceExcel()" class="px-3.5 py-2 rounded-xl bg-white text-[#0b399c] hover:bg-blue-50 text-xs font-extrabold flex items-center gap-1.5 shadow cursor-pointer">
+              <i data-lucide="sheet" class="w-3.5 h-3.5"></i> Export Excel
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wide">Guru Aktif</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1">${activeTeachers.length}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Wajib presensi</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-emerald-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold text-emerald-700 uppercase tracking-wide">Hadir Tanggal Ini</div>
+            <div class="text-2xl font-extrabold text-emerald-700 mt-1">${hadirToday}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${tercatatToday} dari ${activeTeachers.length} tercatat</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-blue-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold text-[#1248b8] uppercase tracking-wide">Hari Aktif</div>
+            <div class="text-2xl font-extrabold text-[#1248b8] mt-1">${activeDates.length}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${sumAll} total entri bulan ini</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-xs">
+            <div class="text-[11px] font-bold text-amber-700 uppercase tracking-wide">% Kehadiran Bulan Ini</div>
+            <div class="text-2xl font-extrabold text-amber-700 mt-1">${pctMonth}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${sumH} hadir tercatat</div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
+            <div class="inline-flex p-1 rounded-xl bg-slate-100 w-fit">
+              <button onclick="state.absensiGuruSubTab='INPUT'; renderAbsensiGuruView(); lucide.createIcons();" class="px-4 py-2 rounded-lg text-xs font-extrabold cursor-pointer transition ${state.absensiGuruSubTab === 'INPUT' ? 'bg-white text-[#0b399c] shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+                Input Harian
+              </button>
+              <button onclick="state.absensiGuruSubTab='MATRIKS'; renderAbsensiGuruView(); lucide.createIcons();" class="px-4 py-2 rounded-lg text-xs font-extrabold cursor-pointer transition ${state.absensiGuruSubTab === 'MATRIKS' ? 'bg-white text-[#0b399c] shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+                Rekap Matriks
+              </button>
+            </div>
+            ${state.absensiGuruSubTab === 'INPUT' ? `
+              <div class="flex flex-wrap items-center gap-2">
+                <input type="date" value="${curDate}" onchange="state.absensiGuruDate = this.value; renderAbsensiGuruView(); lucide.createIcons();" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-800" />
+                <button onclick="markAllTeachersStatus('H')" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Hadirkan Semua (H)</button>
+                <button onclick="clearAllTeachersDate()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">Kosongkan Tanggal</button>
+              </div>
+            ` : `
+              <div class="flex flex-wrap items-center gap-2">
+                <input type="text" value="${guruEsc(state.guruMatrixSearch)}" oninput="state.guruMatrixSearch = this.value; renderAbsensiGuruView(); lucide.createIcons();" placeholder="Cari nama guru..." class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium" />
+                <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer bg-slate-100 px-3 py-2 rounded-xl">
+                  <input type="checkbox" ${state.guruMatrixOnlyActiveDates ? 'checked' : ''} onchange="state.guruMatrixOnlyActiveDates = this.checked; renderAbsensiGuruView(); lucide.createIcons();" class="rounded" />
+                  Hanya tanggal aktif
+                </label>
+              </div>
+            `}
+          </div>
+
+          ${state.absensiGuruSubTab === 'INPUT'
+            ? buildAbsensiGuruInputHtml(activeTeachers, curDate)
+            : buildAbsensiGuruMatrixHtml(activeTeachers, month, state.guruMatrixOnlyActiveDates ? (activeDates.length ? activeDates : [curDate]) : allDates)
+          }
+        </div>
+      `;
+    }
+
+    function buildAbsensiGuruInputHtml(teachers, curDate) {
+      if (!teachers.length) {
+        return `<div class="py-10 text-center text-xs text-slate-500">Belum ada guru aktif. Tambahkan terlebih dahulu di menu <strong>Data Guru</strong>.</div>`;
+      }
+      const btnCls = (cur, target, color) => {
+        if (cur === target) {
+          if (color === 'emerald') return 'bg-emerald-600 text-white border-emerald-600 shadow-xs';
+          if (color === 'sky') return 'bg-sky-600 text-white border-sky-600 shadow-xs';
+          if (color === 'amber') return 'bg-amber-500 text-white border-amber-500 shadow-xs';
+          if (color === 'rose') return 'bg-rose-600 text-white border-rose-600 shadow-xs';
+        }
+        return 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100';
+      };
+      return `
+        <div class="text-xs text-slate-500">Tanggal input: <strong class="text-slate-900">${formatDateIndo(curDate)}</strong></div>
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 uppercase text-[11px] font-extrabold border-b border-slate-200">
+                <th class="px-3.5 py-3">Guru</th>
+                <th class="px-3.5 py-3">Jabatan / Rombel</th>
+                <th class="px-3.5 py-3 text-center">Status Kehadiran</th>
+                <th class="px-3.5 py-3">Jam Hadir</th>
+                <th class="px-3.5 py-3">Keterangan</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${teachers.map(t => {
+                const rec = getTeacherRec(t.id, curDate);
+                const st = rec ? rec.status : '';
+                return `
+                  <tr class="hover:bg-slate-50/80">
+                    <td class="px-3.5 py-3">
+                      <div class="font-extrabold text-slate-900">${guruEsc(t.name)}</div>
+                      <div class="text-[10px] font-mono text-slate-500">${guruEsc(t.kode)}</div>
+                    </td>
+                    <td class="px-3.5 py-3 text-slate-600 whitespace-nowrap">${guruEsc(t.role)}${t.rombel ? ` • <strong>${guruEsc(t.rombel)}</strong>` : ''}</td>
+                    <td class="px-3.5 py-3 text-center whitespace-nowrap">
+                      <div class="inline-flex items-center gap-1">
+                        <button onclick="setTeacherStatusAndRefresh('${guruEsc(t.id)}','${curDate}','H')" class="w-8 h-8 rounded-lg border font-extrabold cursor-pointer ${btnCls(st,'H','emerald')}">H</button>
+                        <button onclick="setTeacherStatusAndRefresh('${guruEsc(t.id)}','${curDate}','I')" class="w-8 h-8 rounded-lg border font-extrabold cursor-pointer ${btnCls(st,'I','sky')}">I</button>
+                        <button onclick="setTeacherStatusAndRefresh('${guruEsc(t.id)}','${curDate}','S')" class="w-8 h-8 rounded-lg border font-extrabold cursor-pointer ${btnCls(st,'S','amber')}">S</button>
+                        <button onclick="setTeacherStatusAndRefresh('${guruEsc(t.id)}','${curDate}','A')" class="w-8 h-8 rounded-lg border font-extrabold cursor-pointer ${btnCls(st,'A','rose')}">A</button>
+                        <button onclick="setTeacherStatusAndRefresh('${guruEsc(t.id)}','${curDate}','')" class="w-8 h-8 rounded-lg border border-slate-200 text-slate-400 hover:bg-slate-100 hover:text-slate-700 font-bold cursor-pointer" title="Hapus status">×</button>
+                      </div>
+                    </td>
+                    <td class="px-3.5 py-3">
+                      <input type="time" value="${guruEsc(rec?.time || '')}" onchange="updateTeacherMeta('${guruEsc(t.id)}','${curDate}','time',this.value)" class="px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-mono" ${!st ? 'disabled' : ''} />
+                    </td>
+                    <td class="px-3.5 py-3">
+                      <input type="text" value="${guruEsc(rec?.note || '')}" onchange="updateTeacherMeta('${guruEsc(t.id)}','${curDate}','note',this.value)" placeholder="Opsional..." class="w-full min-w-[140px] px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs" ${!st ? 'disabled' : ''} />
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function buildAbsensiGuruMatrixHtml(teachers, month, datesToShow) {
+      const q = (state.guruMatrixSearch || '').toLowerCase().trim();
+      const filtered = q ? teachers.filter(t => `${t.kode} ${t.name} ${t.role} ${t.rombel}`.toLowerCase().includes(q)) : teachers;
+      if (!filtered.length) {
+        return `<div class="py-10 text-center text-xs text-slate-500">Tidak ada guru sesuai pencarian.</div>`;
+      }
+      const cellStyle = (st) => {
+        if (st === 'H') return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+        if (st === 'I') return 'bg-sky-100 text-sky-800 border-sky-200';
+        if (st === 'S') return 'bg-amber-100 text-amber-800 border-amber-200';
+        if (st === 'A') return 'bg-rose-100 text-rose-800 border-rose-200';
+        return 'bg-white text-slate-300 border-slate-200 hover:bg-slate-100';
+      };
+      return `
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-left border-collapse text-[11px]">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 uppercase font-extrabold border-b border-slate-200">
+                <th class="px-3 py-2.5 sticky left-0 bg-slate-50 z-10 min-w-[180px]">Nama Guru</th>
+                ${datesToShow.map(d => `<th class="px-1.5 py-2.5 text-center whitespace-nowrap">${d.slice(8,10)}/${d.slice(5,7)}</th>`).join('')}
+                <th class="px-2 py-2.5 text-center text-emerald-700">H</th>
+                <th class="px-2 py-2.5 text-center text-sky-700">I</th>
+                <th class="px-2 py-2.5 text-center text-amber-700">S</th>
+                <th class="px-2 py-2.5 text-center text-rose-700">A</th>
+                <th class="px-2.5 py-2.5 text-center">%</th>
+                <th class="px-2.5 py-2.5 text-center">Predikat</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${filtered.map(t => {
+                const st = getTeacherMonthStats(t.id, month);
+                const pred = getTeacherPredicate(st.pct);
+                return `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="px-3 py-2 sticky left-0 bg-white z-10 border-r border-slate-100">
+                      <div class="font-extrabold text-slate-900 truncate max-w-[200px]">${guruEsc(t.name)}</div>
+                      <div class="text-[10px] text-slate-500">${guruEsc(t.rombel || t.role)}</div>
+                    </td>
+                    ${datesToShow.map(d => {
+                      const rec = getTeacherRec(t.id, d);
+                      const val = rec ? rec.status : '';
+                      return `<td class="px-1 py-1.5 text-center">
+                        <button onclick="cycleTeacherMatrixCell('${guruEsc(t.id)}','${d}')" class="w-7 h-7 rounded-md border font-extrabold cursor-pointer transition ${cellStyle(val)}" title="${guruEsc(t.name)} • ${d}">${val || '·'}</button>
+                      </td>`;
+                    }).join('')}
+                    <td class="px-2 py-2 text-center font-extrabold text-emerald-700">${st.H}</td>
+                    <td class="px-2 py-2 text-center font-extrabold text-sky-700">${st.I}</td>
+                    <td class="px-2 py-2 text-center font-extrabold text-amber-700">${st.S}</td>
+                    <td class="px-2 py-2 text-center font-extrabold text-rose-700">${st.A}</td>
+                    <td class="px-2.5 py-2 text-center font-extrabold text-slate-900">${st.pct !== null ? st.pct.toFixed(0) + '%' : '-'}</td>
+                    <td class="px-2.5 py-2 text-center whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${pred.cls}">${pred.label}</span></td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function setTeacherStatusAndRefresh(teacherId, dateStr, status) {
+      setTeacherRec(teacherId, dateStr, status);
+      saveAll(false);
+      renderAbsensiGuruView();
+      lucide.createIcons();
+    }
+
+    function updateTeacherMeta(teacherId, dateStr, field, value) {
+      const rec = getTeacherRec(teacherId, dateStr);
+      if (!rec) return;
+      setTeacherRec(teacherId, dateStr, rec.status, field === 'time' ? value : rec.time, field === 'note' ? value : rec.note);
+      saveAll(false);
+    }
+
+    function cycleTeacherMatrixCell(teacherId, dateStr) {
+      const rec = getTeacherRec(teacherId, dateStr);
+      const cur = rec ? rec.status : '';
+      const next = TEACHER_ATT_CYCLE[(TEACHER_ATT_CYCLE.indexOf(cur) + 1) % TEACHER_ATT_CYCLE.length];
+      setTeacherRec(teacherId, dateStr, next);
+      saveAll(false);
+      renderAbsensiGuruView();
+      lucide.createIcons();
+    }
+
+    function markAllTeachersStatus(status) {
+      const curDate = state.absensiGuruDate || _initDate;
+      teachersList.filter(t => t.status === 'Aktif').forEach(t => setTeacherRec(t.id, curDate, status));
+      saveAll(false);
+      renderAbsensiGuruView();
+      lucide.createIcons();
+      showToast(`Seluruh guru aktif ditandai "${status}" untuk ${formatDateIndo(curDate)}.`, 'success');
+    }
+
+    function clearAllTeachersDate() {
+      const curDate = state.absensiGuruDate || _initDate;
+      teachersList.forEach(t => setTeacherRec(t.id, curDate, ''));
+      saveAll(false);
+      renderAbsensiGuruView();
+      lucide.createIcons();
+      showToast(`Status absensi tanggal ${formatDateIndo(curDate)} dikosongkan.`, 'success');
+    }
+
+    function exportTeacherAttendanceExcel() {
+      const dates = getDatesInMonth(state.selectedMonth);
+      const rows = teachersList.map(t => {
+        const st = getTeacherMonthStats(t.id, state.selectedMonth);
+        const r = { Kode: t.kode, Nama: t.name, Jabatan: t.role, Rombel: t.rombel, H: st.H, I: st.I, S: st.S, A: st.A, Persentase: st.pct !== null ? st.pct.toFixed(1) + '%' : '' };
+        dates.forEach(d => { const rec = getTeacherRec(t.id, d); r[d] = rec ? rec.status : ''; });
+        return r;
+      });
+      downloadWorkbook(rows, `ABSENSI_GURU_${state.selectedMonth}.xlsx`, 'Absensi Guru');
+    }
+
+    function importTeacherAttendanceExcel() {
+      if (!requireXLSX()) return;
+      const inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = '.xlsx,.xls,.csv';
+      inp.onchange = async () => {
+        const file = inp.files && inp.files[0];
+        if (!file) return;
+        try {
+          const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+          let ok = 0, skip = 0;
+          rows.forEach(r => {
+            const kode = String(r.Kode || r.kode || r.ID || r.id || '').trim();
+            const nama = String(r.Nama || r.nama || '').trim().toLowerCase();
+            const t = teachersList.find(x => (kode && (x.kode === kode || x.id === kode)) || (nama && x.name.toLowerCase() === nama));
+            if (!t) { skip++; return; }
+            Object.keys(r).forEach(k => {
+              if (/^\d{4}-\d{2}-\d{2}$/.test(k)) {
+                const v = String(r[k] || '').trim().toUpperCase();
+                if (['H', 'I', 'S', 'A', ''].includes(v)) setTeacherRec(t.id, k, v);
+              }
+            });
+            ok++;
+          });
+          saveAll(false);
+          renderAbsensiGuruView();
+          lucide.createIcons();
+          showToast(`Import absensi guru: ${ok} guru diperbarui, ${skip} tidak cocok.`, skip ? 'warning' : 'success');
+        } catch (err) {
+          showToast('Gagal membaca Excel absensi guru: ' + err.message, 'error');
+        }
+      };
+      inp.click();
+    }
+
+    function exportTeacherAttendanceCSV() {
+      const dates = getDatesInMonth(state.selectedMonth);
+      const headers = ['Kode', 'Nama', 'Jabatan', 'Rombel', 'H', 'I', 'S', 'A', 'Persentase', ...dates];
+      const esc = v => `"${String(v || '').replace(/"/g, '""')}"`;
+      const rows = [headers.join(',')];
+      teachersList.forEach(t => {
+        const st = getTeacherMonthStats(t.id, state.selectedMonth);
+        rows.push([
+          t.kode, t.name, t.role, t.rombel, st.H, st.I, st.S, st.A,
+          st.pct !== null ? st.pct.toFixed(1) + '%' : '',
+          ...dates.map(d => { const rec = getTeacherRec(t.id, d); return rec ? rec.status : ''; })
+        ].map(esc).join(','));
+      });
+      const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `ABSENSI_GURU_${state.selectedMonth}.csv`; a.click();
+      URL.revokeObjectURL(url);
+    }
+
     function renderCurrentTab() {
       if (state.activeTab === 'dashboard') renderDashboard();
       else if (state.activeTab === 'scanner') renderScannerView();
       else if (state.activeTab === 'absensi') renderAbsensiView();
       else if (state.activeTab === 'santri') renderSantriView();
+      else if (state.activeTab === 'guru') renderGuruView();
+      else if (state.activeTab === 'absensi-guru') renderAbsensiGuruView();
       else if (state.activeTab === 'nilai') renderNilaiView();
       else if (state.activeTab === 'rapor') renderRaporView();
       else if (state.activeTab === 'cloud') renderCloudView();
@@ -6737,7 +7765,7 @@ function replaceStudentNfcCard(ck,id){const st=appData[ck]&&appData[ck].students
     }
 
     function exportFullBackupJSON() {
-      const blob = new Blob([JSON.stringify({ appData, schoolConfig, subjectsList }, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ appData, schoolConfig, subjectsList, teachersList, teacherAttendance }, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
