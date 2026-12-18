@@ -15,6 +15,29 @@
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+  <script>
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    const ONESIGNAL_APP_ID = "03c9bd3a-8285-43fa-83de-c2e75e6e446d";
+    OneSignalDeferred.push(async function(OneSignal) {
+      try {
+        const inSubdir = window.location.pathname.startsWith('/mdt-abdussalam');
+        await OneSignal.init({
+          appId: ONESIGNAL_APP_ID,
+          serviceWorkerPath: inSubdir ? "mdt-abdussalam/OneSignalSDKWorker.js" : "OneSignalSDKWorker.js",
+          serviceWorkerParam: { scope: inSubdir ? "/mdt-abdussalam/" : "/" },
+          notifyButton: { enable: false },
+          allowLocalhostAsSecureOrigin: true
+        });
+        if (typeof updatePushStatusUI === 'function') updatePushStatusUI();
+        OneSignal.User.PushSubscription.addEventListener('change', () => {
+          if (typeof updatePushStatusUI === 'function') updatePushStatusUI();
+        });
+      } catch (err) {
+        console.warn('OneSignal init:', err);
+      }
+    });
+  </script>
   <style>
     body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
     .font-arabic { font-family: 'Amiri', serif; }
@@ -171,11 +194,15 @@
             </div>
             <input type="checkbox" id="toggle-autopoll" onchange="toggleAutoPoll(this.checked)" class="w-4 h-4 rounded text-[#16866b]" />
           </label>
+          <div id="push-status-box" class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <span class="font-bold text-slate-700">Status Push Notification (OneSignal)</span>
+            <span id="push-status-badge" class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-slate-200 text-slate-600">Memeriksa...</span>
+          </div>
           <button onclick="requestBrowserNotifPermission()" class="w-full py-2.5 px-4 rounded-xl bg-[#0b399c] hover:bg-[#092d7c] text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer transition">
-            <i data-lucide="bell-ring" class="w-4 h-4"></i> Aktifkan Notif Layar (Saat Portal Terbuka)
+            <i data-lucide="bell-ring" class="w-4 h-4"></i> Aktifkan Notifikasi Kehadiran HP
           </button>
           <p class="text-[11px] text-slate-500 leading-relaxed">
-            <strong>Tips HP:</strong> Buka menu browser lalu pilih <em>Tambahkan ke Layar Utama (Add to Home Screen)</em> agar portal mudah dibuka seperti aplikasi. Untuk notifikasi berbunyi saat aplikasi ditutup penuh, pengelola bisa menyambungkan Google Apps Script ke layanan push gratis (OneSignal / Firebase Cloud Messaging).
+            <strong>Tips HP:</strong> Setelah mengaktifkan notifikasi, buka menu browser lalu pilih <em>Tambahkan ke Layar Utama (Add to Home Screen)</em>. Notifikasi akan otomatis terhubung ke <strong>NIS santri</strong> yang sedang login.
           </p>
         </div>
 
@@ -449,11 +476,18 @@
       document.getElementById('toggle-autopoll').checked = autoPoll;
       setupAutoPoll(autoPoll);
       renderPortalData();
+      syncOneSignalUser();
+      updatePushStatusUI();
       lucide.createIcons();
     }
 
     function logoutWali() {
       setupAutoPoll(false);
+      if (window.OneSignalDeferred) {
+        OneSignalDeferred.push(async function(OneSignal) {
+          try { await OneSignal.logout(); } catch (_) {}
+        });
+      }
       localStorage.removeItem(STORE_KEYS.SESSION);
       localStorage.removeItem(STORE_KEYS.CACHE);
       portalState.code = '';
@@ -652,7 +686,74 @@
       }
     }
 
+    function getWaliExternalId() {
+      const st = portalState.student;
+      if (!st) return '';
+      return String(st.nis || st.id || portalState.code || '').trim();
+    }
+
+    function syncOneSignalUser() {
+      const extId = getWaliExternalId();
+      if (!extId || !window.OneSignalDeferred) return;
+      OneSignalDeferred.push(async function(OneSignal) {
+        try {
+          await OneSignal.login(extId);
+          updatePushStatusUI();
+        } catch (err) {
+          console.warn('OneSignal login:', err);
+        }
+      });
+    }
+
+    function updatePushStatusUI() {
+      const badge = document.getElementById('push-status-badge');
+      if (!badge) return;
+      if (!window.OneSignal || !window.OneSignal.User || !window.OneSignal.User.PushSubscription) {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          badge.textContent = 'Diizinkan Browser';
+          badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700';
+        } else {
+          badge.textContent = 'Belum Aktif';
+          badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-slate-200 text-slate-600';
+        }
+        return;
+      }
+      const optedIn = !!window.OneSignal.User.PushSubscription.optedIn;
+      const perm = window.OneSignal.Notifications.permission;
+      if (optedIn && perm) {
+        badge.textContent = 'Aktif (' + (getWaliExternalId() || 'OK') + ')';
+        badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700';
+      } else if ('Notification' in window && Notification.permission === 'denied') {
+        badge.textContent = 'Diblokir Browser';
+        badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700';
+      } else {
+        badge.textContent = 'Belum Aktif';
+        badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-700';
+      }
+    }
+
     async function requestBrowserNotifPermission() {
+      if (window.OneSignalDeferred) {
+        OneSignalDeferred.push(async function(OneSignal) {
+          try {
+            const extId = getWaliExternalId();
+            if (extId) await OneSignal.login(extId);
+            await OneSignal.Notifications.requestPermission();
+            if (OneSignal.User.PushSubscription && !OneSignal.User.PushSubscription.optedIn) {
+              await OneSignal.User.PushSubscription.optIn();
+            }
+            updatePushStatusUI();
+            if (OneSignal.Notifications.permission) {
+              showToast('Notifikasi kehadiran HP aktif untuk NIS ' + (extId || '') + '!', 'success');
+            } else {
+              showToast('Izin notifikasi belum diaktifkan di browser.', 'error');
+            }
+          } catch (err) {
+            showToast('Gagal mengaktifkan notifikasi: ' + err.message, 'error');
+          }
+        });
+        return;
+      }
       if (!('Notification' in window)) {
         showToast('Browser ini belum mendukung notifikasi layar.', 'error');
         return;
