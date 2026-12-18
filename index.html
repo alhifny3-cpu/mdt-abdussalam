@@ -755,7 +755,14 @@ footer{background:var(--mdt-navy)!important}
         'KELAS 6': 'Ustadz H. Mahfudz',
         '1 TSANAWIYAH': 'Ustadz M. Syafi\'i',
         '2 TSANAWIYAH': 'Ustadz Lukman Hakim',
-        '3 TSANAWIYAH': 'Ustadz Abdul Ghoni'
+        '3 TSANAWIYAH': 'Ustadz Abdul Ghoni',
+        'ISTIDAD PUTRI': '',
+        'KELAS 1 PUTRI': '',
+        'KELAS 2 PUTRI': '',
+        'KELAS 3 PUTRI': '',
+        'KELAS 4 PUTRI': '',
+        'KELAS 5 PUTRI': '',
+        'KELAS 6 PUTRI': ''
       }
     };
 
@@ -776,6 +783,32 @@ footer{background:var(--mdt-navy)!important}
       TEACHERS: 'mdt_abdussalam_teachers_v1',
       TEACHER_ATTENDANCE: 'mdt_abdussalam_teacher_attendance_v1'
     };
+
+    const PUTRI_CLASSES = {
+      'ISTIDAD PUTRI': { code: 'ISTP', title: 'Kelas Istidad Putri' },
+      'KELAS 1 PUTRI': { code: 'KLS1P', title: 'Kelas 1 Putri' },
+      'KELAS 2 PUTRI': { code: 'KLS2P', title: 'Kelas 2 Putri' },
+      'KELAS 3 PUTRI': { code: 'KLS3P', title: 'Kelas 3 Putri' },
+      'KELAS 4 PUTRI': { code: 'KLS4P', title: 'Kelas 4 Putri' },
+      'KELAS 5 PUTRI': { code: 'KLS5P', title: 'Kelas 5 Putri' },
+      'KELAS 6 PUTRI': { code: 'KLS6P', title: 'Kelas 6 Putri' }
+    };
+
+    function ensurePutriClasses(db) {
+      if (!db || typeof db !== 'object') return false;
+      let added = false;
+      Object.entries(PUTRI_CLASSES).forEach(([classKey, meta]) => {
+        if (!db[classKey]) {
+          db[classKey] = {
+            code: meta.code,
+            title: meta.title,
+            students: []
+          };
+          added = true;
+        }
+      });
+      return added;
+    }
 
     function buildInitialDatabase() {
       const db = {};
@@ -818,6 +851,7 @@ footer{background:var(--mdt-navy)!important}
           })
         };
       });
+      ensurePutriClasses(db);
       return db;
     }
 
@@ -827,7 +861,10 @@ footer{background:var(--mdt-navy)!important}
         const v4Raw = localStorage.getItem(KEYS.DB);
         if (v4Raw) {
           const parsed4 = JSON.parse(v4Raw);
-          if (parsed4) return parsed4;
+          if (parsed4) {
+            ensurePutriClasses(parsed4);
+            return parsed4;
+          }
         }
         const v3Raw = localStorage.getItem(KEYS.DB_OLD);
         if (v3Raw) {
@@ -857,9 +894,17 @@ footer{background:var(--mdt-navy)!important}
           }
         }
       } catch (e) {}
+      ensurePutriClasses(fresh);
       return fresh;
     })();
-    let schoolConfig = loadJSON(KEYS.SCHOOL, () => ({ ...DEFAULT_SCHOOL_CONFIG }));
+    let schoolConfig = (() => {
+      const saved = loadJSON(KEYS.SCHOOL, () => ({ ...DEFAULT_SCHOOL_CONFIG }));
+      return {
+        ...DEFAULT_SCHOOL_CONFIG,
+        ...saved,
+        waliKelas: { ...DEFAULT_SCHOOL_CONFIG.waliKelas, ...(saved.waliKelas || {}) }
+      };
+    })();
     let subjectsList = loadJSON(KEYS.SUBJECTS, () => [...DEFAULT_SUBJECTS]);
     const DEFAULT_GAS_CONFIG = {"webAppUrl":"https://script.google.com/macros/s/AKfycbx94tBqNSplRLS4w1MmQjw-Og0xc0c9b-3C7eiAUWp03dCe6HigtirEOimIPsEUgkZLnw/exec","autoSync":true,"lastSyncTime":null,"connected":false};
     let gasConfig = (() => {
@@ -1064,6 +1109,7 @@ footer{background:var(--mdt-navy)!important}
         cloudSyncApplying=true;
         if(localCount===0&&cloudCount>0){
           appData=result.data;
+          ensurePutriClasses(appData);
           saveAll(false);
         } else if(localCount>0) {
           await syncAllDataToDrive(true);
@@ -1651,7 +1697,7 @@ footer{background:var(--mdt-navy)!important}
                 Ahlan wa Sahlan, Pengurus MDT! 👋
               </h2>
               <p class="text-xs sm:text-sm text-blue-100 mt-2 leading-relaxed">
-                Pantau kehadiran <strong>${totalStudents} santri</strong> di 10 rombel, verifikasi ujian semester, dan cetak rapor dwibahasa secara otomatis.
+                Pantau kehadiran <strong>${totalStudents} santri</strong> di ${Object.keys(appData).length} rombel (Putra &amp; Putri), verifikasi ujian semester, dan cetak rapor dwibahasa secara otomatis.
               </p>
               <div class="mt-5 flex flex-wrap items-center gap-3">
                 <button onclick="switchTab('scanner')" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white hover:bg-blue-50 text-[#0b399c] text-xs font-extrabold shadow-md transition cursor-pointer">
@@ -3710,8 +3756,8 @@ footer{background:var(--mdt-navy)!important}
               <div>
                 <label class="block text-[11px] font-bold text-slate-700 mb-1">Jenis Kelamin</label>
                 <select id="add-gender" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold">
-                  <option value="L">Laki-laki (L)</option>
-                  <option value="P">Perempuan (P)</option>
+                  <option value="L" ${!String(state.santriClass || '').toUpperCase().includes('PUTRI') ? 'selected' : ''}>Laki-laki (L)</option>
+                  <option value="P" ${String(state.santriClass || '').toUpperCase().includes('PUTRI') ? 'selected' : ''}>Perempuan (P)</option>
                 </select>
               </div>
             </div>
@@ -5541,6 +5587,7 @@ function initializeSimadinDrive() {
           const parsed = JSON.parse(ev.target.result);
           if (!parsed.appData) throw new Error('Format JSON tidak valid.');
           appData = parsed.appData;
+          ensurePutriClasses(appData);
           if (parsed.schoolConfig) schoolConfig = parsed.schoolConfig;
           if (parsed.subjectsList) subjectsList = parsed.subjectsList;
           if (Array.isArray(parsed.teachersList)) teachersList = parsed.teachersList;
@@ -5568,7 +5615,11 @@ function initializeSimadinDrive() {
 
     function applyPulledSettings(settings) {
       if (!settings || typeof settings !== 'object') return;
-      if (settings.schoolConfig) schoolConfig = { ...DEFAULT_SCHOOL_CONFIG, ...settings.schoolConfig };
+      if (settings.schoolConfig) schoolConfig = {
+        ...DEFAULT_SCHOOL_CONFIG,
+        ...settings.schoolConfig,
+        waliKelas: { ...DEFAULT_SCHOOL_CONFIG.waliKelas, ...(settings.schoolConfig.waliKelas || {}) }
+      };
       if (Array.isArray(settings.subjectsList) && settings.subjectsList.length) subjectsList = settings.subjectsList;
       if (settings.cardDesignConfig) cardDesignConfig = settings.cardDesignConfig;
       if (settings.raporDesignConfig) raporDesignConfig = { ...DEFAULT_RAPOR_DESIGN, ...settings.raporDesignConfig };
