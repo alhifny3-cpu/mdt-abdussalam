@@ -267,11 +267,58 @@
     }
 
     async function fetchLiveDatabase() {
-      const res = await fetch(`${GAS_URL}?action=pull&t=${Date.now()}`, { cache: 'no-store' });
+      const res = await fetch(`${GAS_URL}?action=pull`);
       if (!res.ok) throw new Error('Gagal terhubung ke server (HTTP ' + res.status + ')');
       const json = await res.json();
-      if (json.status !== 'ok' || !json.data) throw new Error(json.message || 'Data madrasah tidak tersedia.');
-      return json;
+      if (!json || json.status !== 'ok') {
+        throw new Error((json && json.message) || 'Respons server tidak valid.');
+      }
+
+      // Format 1: JSON object per rombel ({ status: 'ok', data: { 'ISTIDAD': { students: [...] } } })
+      if (json.data && typeof json.data === 'object' && !Array.isArray(json.data) && Object.keys(json.data).length > 0) {
+        return json;
+      }
+
+      // Format 2: Flat arrays dari Google Apps Script / Sheets ({ status: 'ok', students: [...], logs: [...], rapors: [...] })
+      if (Array.isArray(json.students) && json.students.length > 0) {
+        const rebuilt = {};
+        const map = {};
+        json.students.forEach(s => {
+          const ck = s.classKey || 'LAINNYA';
+          if (!rebuilt[ck]) {
+            rebuilt[ck] = {
+              code: (s.id && String(s.id).split('-')[1]) || 'KLS',
+              title: ck,
+              students: []
+            };
+          }
+          const obj = { ...s, attendance: {}, meta: {}, examLogs: [], rapor: {} };
+          rebuilt[ck].students.push(obj);
+          map[s.id] = obj;
+        });
+        (json.logs || []).forEach(l => {
+          if (map[l.id]) {
+            map[l.id].attendance[l.date] = l.status;
+            map[l.id].meta[l.date] = { method: l.method || '', time: l.time || '' };
+          }
+        });
+        (json.examLogs || []).forEach(ex => {
+          if (map[ex.id]) map[ex.id].examLogs.push(ex);
+        });
+        (json.rapors || []).forEach(r => {
+          if (map[r.id]) {
+            map[r.id].rapor[r.period] = {
+              scores: r.scores || {},
+              personality: r.personality || {},
+              note: r.note || '',
+              decision: r.decision || ''
+            };
+          }
+        });
+        return { ...json, data: rebuilt };
+      }
+
+      throw new Error(json.message || 'Data santri di Google Drive masih kosong. Pastikan sudah menekan Push/Sinkronisasi di aplikasi pengurus.');
     }
 
     function statusMeta(st) {
@@ -451,13 +498,15 @@
 
       const att = st.attendance || {};
       const todaySt = att[todayIso] || '';
+      const todayMeta = (st.meta && st.meta[todayIso]) || {};
+      const scanTimeTxt = todayMeta.time ? ` • Pukul ${esc(todayMeta.time)}` : '';
       const meta = statusMeta(todaySt);
       const card = document.getElementById('today-status-card');
       card.className = `rounded-3xl p-5 text-white shadow-lg bg-gradient-to-br ${meta.bg}`;
       card.innerHTML = `
         <div class="flex items-start justify-between gap-3">
           <div>
-            <div class="text-[11px] font-bold uppercase tracking-wider text-white/80">Status Hari Ini • ${formatDateIndo(todayIso)}</div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-white/80">Status Hari Ini • ${formatDateIndo(todayIso)}${scanTimeTxt}</div>
             <div class="text-2xl font-extrabold mt-1 tracking-tight">${meta.label}</div>
             <p class="text-xs text-white/90 mt-1 leading-relaxed">${meta.sub}</p>
           </div>
