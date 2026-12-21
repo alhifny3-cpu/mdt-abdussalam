@@ -1158,6 +1158,7 @@ footer{background:var(--mdt-navy)!important}
         personality: mergedPersonality,
         note: useB ? (b.note !== undefined ? b.note : (a.note || '')) : (a.note !== undefined ? a.note : (b.note || '')),
         decision: useB ? (b.decision || a.decision || 'NAIK') : (a.decision || b.decision || 'NAIK'),
+        manualAttendance: useB ? (b.manualAttendance !== undefined ? b.manualAttendance : (a.manualAttendance || null)) : (a.manualAttendance !== undefined ? a.manualAttendance : (b.manualAttendance || null)),
         updatedAt: Math.max(uA, uB)
       };
     }
@@ -1311,6 +1312,7 @@ footer{background:var(--mdt-navy)!important}
             personality: r.personality || {},
             note: r.note || '',
             decision: r.decision || 'NAIK',
+            manualAttendance: r.manualAttendance || null,
             updatedAt: Number(r.updatedAt || 0)
           };
         }
@@ -1634,6 +1636,7 @@ footer{background:var(--mdt-navy)!important}
               if (entry.personality) rep.personality = Object.assign({}, rep.personality || {}, entry.personality);
               if (entry.note !== undefined) rep.note = entry.note;
               if (entry.decision) rep.decision = entry.decision;
+              if (entry.manualAttendance !== undefined) rep.manualAttendance = entry.manualAttendance;
               rep.updatedAt = fbTs;
               changed = true;
             }
@@ -1889,6 +1892,7 @@ footer{background:var(--mdt-navy)!important}
           personality: rep.personality || {},
           note: rep.note || '',
           decision: rep.decision || 'NAIK',
+          manualAttendance: rep.manualAttendance || null,
           updatedAt: Number(rep.updatedAt || Date.now())
         }).catch(err => {
           console.warn('SIMADIN Firebase write meta error:', err);
@@ -2254,6 +2258,20 @@ footer{background:var(--mdt-navy)!important}
     }
 
     function getStudentSemesterAttendanceStats(student, academicYear, semester) {
+      const pKey = `${academicYear}_${semester}`;
+      const ma = student && student.rapor && student.rapor[pKey] && student.rapor[pKey].manualAttendance;
+      if (ma && ma.enabled) {
+        const H = Math.max(0, Number(ma.H || 0));
+        const I = Math.max(0, Number(ma.I || 0));
+        const S = Math.max(0, Number(ma.S || 0));
+        const A = Math.max(0, Number(ma.A || 0));
+        const totalRecorded = H + I + S + A;
+        const hasExplicitPct = ma.pct !== null && ma.pct !== undefined && ma.pct !== '' && Number.isFinite(Number(ma.pct));
+        const pct = hasExplicitPct
+          ? Math.max(0, Math.min(100, Number(ma.pct)))
+          : (totalRecorded > 0 ? (H / totalRecorded) * 100 : null);
+        return { H, I, S, A, totalRecorded, pct, isManual: true };
+      }
       const [startY, endY] = academicYear.split('/').map(Number);
       const minDate = semester === 'Ganjil' ? `${startY}-07-01` : `${endY}-01-01`;
       const maxDate = semester === 'Ganjil' ? `${startY}-12-31` : `${endY}-06-30`;
@@ -5604,6 +5622,36 @@ function printBatchCards(){
               </select>
             </div>
 
+            <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2.5">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" id="rep-ma-enabled" ${(rep.manualAttendance && rep.manualAttendance.enabled) ? 'checked' : ''} class="rounded text-amber-600" />
+                <span class="text-xs font-extrabold text-slate-800">Gunakan Rekap Kehadiran Manual / Persen (Semester Ini)</span>
+              </label>
+              <div class="grid grid-cols-5 gap-2">
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600 mb-0.5">H</label>
+                  <input type="number" min="0" id="rep-ma-h" value="${(rep.manualAttendance && rep.manualAttendance.H !== undefined) ? rep.manualAttendance.H : ''}" placeholder="0" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold text-center" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600 mb-0.5">I</label>
+                  <input type="number" min="0" id="rep-ma-i" value="${(rep.manualAttendance && rep.manualAttendance.I !== undefined) ? rep.manualAttendance.I : ''}" placeholder="0" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold text-center" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600 mb-0.5">S</label>
+                  <input type="number" min="0" id="rep-ma-s" value="${(rep.manualAttendance && rep.manualAttendance.S !== undefined) ? rep.manualAttendance.S : ''}" placeholder="0" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold text-center" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600 mb-0.5">A</label>
+                  <input type="number" min="0" id="rep-ma-a" value="${(rep.manualAttendance && rep.manualAttendance.A !== undefined) ? rep.manualAttendance.A : ''}" placeholder="0" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold text-center" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-emerald-700 mb-0.5">% Hadir</label>
+                  <input type="number" min="0" max="100" step="0.1" id="rep-ma-pct" value="${(rep.manualAttendance && rep.manualAttendance.pct !== null && rep.manualAttendance.pct !== undefined) ? rep.manualAttendance.pct : ''}" placeholder="auto" class="w-full rounded-lg border border-emerald-300 bg-white px-2 py-1.5 text-xs font-bold text-center text-emerald-700" />
+                </div>
+              </div>
+              <p class="text-[10px] text-slate-500">Isi <b>% Hadir</b> langsung (0–100) atau isi <b>H / I / S / A</b> saja agar persentase dihitung otomatis.</p>
+            </div>
+
             <div class="flex justify-end gap-2 pt-2">
               <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg text-xs font-bold bg-slate-100 cursor-pointer">Batal</button>
               <button type="submit" class="px-5 py-2 rounded-lg text-xs font-extrabold bg-[#1248b8] text-white cursor-pointer">Simpan Catatan Rapor</button>
@@ -5625,6 +5673,16 @@ function printBatchCards(){
       };
       rep.note = document.getElementById('rep-note').value.trim();
       rep.decision = document.getElementById('rep-decision').value;
+      const maEnabledEl = document.getElementById('rep-ma-enabled');
+      const maPctRaw = (document.getElementById('rep-ma-pct')?.value || '').trim();
+      rep.manualAttendance = {
+        enabled: Boolean(maEnabledEl && maEnabledEl.checked),
+        H: Math.max(0, Number(document.getElementById('rep-ma-h')?.value || 0)),
+        I: Math.max(0, Number(document.getElementById('rep-ma-i')?.value || 0)),
+        S: Math.max(0, Number(document.getElementById('rep-ma-s')?.value || 0)),
+        A: Math.max(0, Number(document.getElementById('rep-ma-a')?.value || 0)),
+        pct: maPctRaw === '' ? null : Math.max(0, Math.min(100, Number(maPctRaw)))
+      };
       rep.updatedAt = Date.now();
       pushRaporMetaToFirebase(state.nilaiClass, studentId, getRaporPeriodKey(), rep);
       saveAll(true);
@@ -6377,6 +6435,7 @@ function mergeRaporMap_(oldRapor, incRapor) {
       personality: useB ? Object.assign({}, a.personality || {}, b.personality || {}) : Object.assign({}, b.personality || {}, a.personality || {}),
       note: useB ? (b.note !== undefined ? b.note : (a.note || '')) : (a.note !== undefined ? a.note : (b.note || '')),
       decision: useB ? (b.decision || a.decision || 'NAIK') : (a.decision || b.decision || 'NAIK'),
+      manualAttendance: useB ? (b.manualAttendance !== undefined ? b.manualAttendance : (a.manualAttendance || null)) : (a.manualAttendance !== undefined ? a.manualAttendance : (b.manualAttendance || null)),
       updatedAt: Math.max(uA, uB)
     };
   });
@@ -6503,7 +6562,7 @@ function buildPullResponse_(db) {
       (st.examLogs || []).forEach(ex => examLogs.push(Object.assign({}, ex, {id:String(st.id), name:st.name, classKey:classKey})));
       Object.keys(st.rapor || {}).forEach(period => {
         const rp=st.rapor[period] || {};
-        rapors.push({period:period,id:String(st.id),scores:rp.scores || {},scoresUpdatedAt:rp.scoresUpdatedAt || {},personality:rp.personality || {},note:rp.note || '',decision:rp.decision || 'NAIK',updatedAt:Number(rp.updatedAt || 0)});
+        rapors.push({period:period,id:String(st.id),scores:rp.scores || {},scoresUpdatedAt:rp.scoresUpdatedAt || {},personality:rp.personality || {},note:rp.note || '',decision:rp.decision || 'NAIK',manualAttendance:rp.manualAttendance || null,updatedAt:Number(rp.updatedAt || 0)});
       });
     });
   });
