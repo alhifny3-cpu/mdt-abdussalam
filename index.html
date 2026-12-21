@@ -1221,6 +1221,15 @@ footer{background:var(--mdt-navy)!important}
           merged.attendance = mergedAtt;
           merged.attendanceUpdatedAt = mergedAttTs;
           merged.meta = mergedMeta;
+          const oldPhotoTs = Number(old.photoUpdatedAt || 0);
+          const incPhotoTs = Number(s.photoUpdatedAt || 0);
+          if (oldPhotoTs > incPhotoTs) {
+            merged.photoDataUrl = old.photoDataUrl || '';
+            merged.photoUpdatedAt = oldPhotoTs;
+          } else if (incPhotoTs > oldPhotoTs) {
+            merged.photoDataUrl = s.photoDataUrl || '';
+            merged.photoUpdatedAt = incPhotoTs;
+          }
           const mergedRapor = {};
           const allPeriods = new Set([...Object.keys(old.rapor || {}), ...Object.keys(s.rapor || {})]);
           allPeriods.forEach(period => {
@@ -1702,7 +1711,7 @@ footer{background:var(--mdt-navy)!important}
             fbApplying = true;
             cloudSyncApplying = true;
             if (parsed.appData && typeof parsed.appData === 'object' && Object.keys(parsed.appData).length > 0) {
-              appData = mergeDatabaseClient(appData, parsed.appData);
+              appData = entry.forceReplace ? parsed.appData : mergeDatabaseClient(appData, parsed.appData);
               ensurePutriClasses(appData);
               localStorage.setItem(KEYS.DB, JSON.stringify(appData));
             }
@@ -1786,7 +1795,7 @@ footer{background:var(--mdt-navy)!important}
       }, 450);
     }
 
-    async function pushFullStateToFirebase(silent = true) {
+    async function pushFullStateToFirebase(silent = true, forceReplace = false) {
       if (!fbDb || !firebaseConfig.enabled) return false;
       try {
         const now = Date.now();
@@ -1798,7 +1807,8 @@ footer{background:var(--mdt-navy)!important}
         await fbDb.ref('simadin/fullState').set({
           payload: JSON.stringify(snapshot),
           updatedAt: now,
-          clientId: fbClientId
+          clientId: fbClientId,
+          forceReplace: Boolean(forceReplace)
         });
         firebaseConfig.lastSyncTime = new Date().toLocaleTimeString('id-ID');
         localStorage.setItem(KEYS.FIREBASE, JSON.stringify(firebaseConfig));
@@ -4761,6 +4771,7 @@ footer{background:var(--mdt-navy)!important}
           }
           ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
           targetSt.photoDataUrl = canvas.toDataURL('image/jpeg', 0.78);
+          targetSt.photoUpdatedAt = Date.now();
           saveAll(true);
           if (refreshMode === 'MODAL') openEditSantriBioModal(studentId);
           else if (refreshMode === 'CARD') renderBatchCardsGrid(activeCardPrintType);
@@ -4775,6 +4786,7 @@ footer{background:var(--mdt-navy)!important}
       const st = appData[state.santriClass].students.find(s => s.id === studentId);
       if (!st) return;
       st.photoDataUrl = '';
+      st.photoUpdatedAt = Date.now();
       saveAll(true);
       openEditSantriBioModal(studentId);
     }
@@ -6062,8 +6074,8 @@ function doPost(e) {
       if (!payload.data || typeof payload.data !== 'object' || !Object.keys(payload.data).length) {
         throw new Error('Data kosong atau format database tidak valid. Data Drive tidak diubah.');
       }
-      db.data = mergeDatabase_(db.data || {}, payload.data);
-      db.settings = Object.assign({}, db.settings || {}, payload.settings || {});
+      db.data = payload.replace ? payload.data : mergeDatabase_(db.data || {}, payload.data);
+      db.settings = payload.replace ? (payload.settings || {}) : Object.assign({}, db.settings || {}, payload.settings || {});
       result = {status:'ok', students:countStudents_(db.data), logs:countLogs_(db.data), examLogs:countExamLogs_(db.data), rapors:countRapors_(db.data), revision:(db.revision || 0) + 1};
     } else if (action === 'sync_class') {
       const key = String(payload.classKey || '').trim();
@@ -6272,6 +6284,15 @@ function mergeDatabase_(current, incoming) {
       merged.attendance = mergedAtt;
       merged.attendanceUpdatedAt = mergedAttTs;
       merged.meta = mergedMeta;
+      const oldPhotoTs = Number(old.photoUpdatedAt || 0);
+      const incPhotoTs = Number(s.photoUpdatedAt || 0);
+      if (oldPhotoTs > incPhotoTs) {
+        merged.photoDataUrl = old.photoDataUrl || '';
+        merged.photoUpdatedAt = oldPhotoTs;
+      } else if (incPhotoTs > oldPhotoTs) {
+        merged.photoDataUrl = s.photoDataUrl || '';
+        merged.photoUpdatedAt = incPhotoTs;
+      }
       merged.rapor = mergeRaporMap_(old.rapor || {}, s.rapor || {});
       merged.examLogs = mergeExamLogs_(old.examLogs || [], s.examLogs || []);
       byId[String(s.id)] = merged;
@@ -8925,10 +8946,71 @@ function replaceStudentNfcCard(ck,id){const st=appData[ck]&&appData[ck].students
           <p class="text-xs text-slate-600">Seluruh data lokal akan dikembalikan ke 216 santri bawaan dari Excel November 2026.</p>
           <div class="mt-5 flex justify-end gap-2">
             <button onclick="closeModal()" class="px-4 py-2 rounded-lg text-xs font-bold bg-slate-100 cursor-pointer">Batal</button>
-            <button onclick="appData = buildInitialDatabase(); saveAll(); closeModal(); renderCurrentTab(); showToast('Data direset.', 'success');" class="px-4 py-2 rounded-lg text-xs font-bold bg-rose-600 text-white cursor-pointer">Ya, Reset</button>
+            <button onclick="executeFactoryReset()" class="px-4 py-2 rounded-lg text-xs font-bold bg-rose-600 text-white cursor-pointer">Ya, Reset Permanen</button>
           </div>
         </div>
       `);
+    }
+
+    async function executeFactoryReset() {
+      closeModal();
+      showToast('Mereset data di perangkat ini, Firebase, dan Google Drive...', 'warning');
+      try {
+        clearTimeout(cloudSyncTimer);
+        cloudSyncTimer = null;
+        clearTimeout(fbFullSyncTimer);
+        fbFullSyncTimer = null;
+        cloudSyncApplying = true;
+        fbApplying = true;
+
+        appData = buildInitialDatabase();
+        ensurePutriClasses(appData);
+        localMetaTs = {};
+        try { localStorage.setItem('simadin_meta_ts_v1', '{}'); } catch (e) {}
+        localStorage.setItem(KEYS.DB, JSON.stringify(appData));
+
+        // 1) Replace Firebase (hapus scores & raporMeta lama, overwrite fullState dengan forceReplace: true)
+        if (fbDb && firebaseConfig.enabled) {
+          await Promise.all([
+            fbDb.ref('simadin/scores').remove().catch(() => {}),
+            fbDb.ref('simadin/raporMeta').remove().catch(() => {})
+          ]);
+          await pushFullStateToFirebase(true, true);
+        }
+
+        // 2) Replace Google Drive via Apps Script (replace: true)
+        const gasUrl = (gasConfig.webAppUrl || '').trim();
+        if (gasUrl && navigator.onLine) {
+          try {
+            const res = await fetch(gasUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({
+                action: 'sync_all',
+                replace: true,
+                data: appData,
+                settings: collectAppSettingsPayload()
+              })
+            });
+            const json = await res.json();
+            if (json && json.status === 'ok' && typeof json.revision !== 'undefined') {
+              gasConfig.lastRevision = Number(json.revision || 0);
+              gasConfig.lastSyncTime = new Date().toLocaleString('id-ID');
+              gasConfig.connected = true;
+              localStorage.setItem(KEYS.GAS, JSON.stringify(gasConfig));
+            }
+          } catch (err) {
+            console.warn('SIMADIN GAS reset error:', err);
+          }
+        }
+
+        renderCurrentTab();
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        showToast('Data berhasil direset permanen ke 216 santri awal!', 'success');
+      } finally {
+        cloudSyncApplying = false;
+        fbApplying = false;
+      }
     }
 
     window.addEventListener('DOMContentLoaded', () => {
