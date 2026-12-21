@@ -4440,15 +4440,27 @@ footer{background:var(--mdt-navy)!important}
               1. Unduh Template CSV Saat Ini
             </button>
             <div class="p-4 rounded-xl border-2 border-dashed border-slate-300 text-center">
-              <label class="block text-xs font-bold text-slate-700 mb-2">2. Unggah File CSV yang Sudah Diedit</label>
-              <input type="file" accept=".csv" onchange="handleCsvBiodataUpload(event)" class="text-xs text-slate-600 cursor-pointer" />
+              <label class="block text-xs font-bold text-slate-700 mb-2">2. Unggah File CSV / Excel (.xlsx, .xls)</label>
+              <input type="file" accept=".csv,.xlsx,.xls" onchange="handleCsvBiodataUpload(event)" class="text-xs text-slate-600 cursor-pointer" />
             </div>
           </div>
         </div>
       `);
     }
 
-    function parseCsvLine(line) {
+    function detectCsvDelimiter(headerLine) {
+      const counts = {
+        ';': (headerLine.match(/;/g) || []).length,
+        ',': (headerLine.match(/,/g) || []).length,
+        '\t': (headerLine.match(/\t/g) || []).length
+      };
+      if (counts[';'] > counts[','] && counts[';'] >= counts['\t']) return ';';
+      if (counts['\t'] > counts[','] && counts['\t'] > counts[';']) return '\t';
+      return ',';
+    }
+
+    function parseCsvLine(line, delimiter) {
+      const sep = delimiter || detectCsvDelimiter(line);
       const result = [];
       let cur = '', inQuotes = false;
       for (let i = 0; i < line.length; i++) {
@@ -4456,7 +4468,7 @@ footer{background:var(--mdt-navy)!important}
         if (ch === '"') {
           if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
           else inQuotes = !inQuotes;
-        } else if ((ch === ',' || ch === ';') && !inQuotes) {
+        } else if (ch === sep && !inQuotes) {
           result.push(cur.trim());
           cur = '';
         } else {
@@ -4467,40 +4479,116 @@ footer{background:var(--mdt-navy)!important}
       return result;
     }
 
-    function handleCsvBiodataUpload(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const lines = ev.target.result.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
-        if (lines.length < 2) { showToast('File CSV kosong!', 'error'); return; }
-        let updated = 0;
-        const idMap = {};
-        Object.values(appData).forEach(cls => cls.students.forEach(s => { idMap[s.id.toUpperCase()] = s; }));
+    function applyImportedStudentRows(rows) {
+      if (!Array.isArray(rows) || rows.length === 0) {
+        showToast('Data santri di file kosong atau tidak terbaca.', 'error');
+        return;
+      }
+      let updated = 0, added = 0, skipped = 0;
+      const idMap = {};
+      const nisMap = {};
+      Object.values(appData).forEach(cls => (cls.students || []).forEach(s => {
+        if (s.id) idMap[String(s.id).trim().toUpperCase()] = s;
+        if (s.nis) nisMap[String(s.nis).trim().toUpperCase()] = s;
+      }));
 
-        for (let i = 1; i < lines.length; i++) {
-          const cols = parseCsvLine(lines[i]);
-          const id = (cols[0] || '').toUpperCase();
-          const st = idMap[id];
-          if (st) {
-            if (cols[1]) st.nis = cols[1];
-            if (cols[2]) st.name = cols[2];
-            if (cols[3]) st.gender = cols[3];
-            if (cols[4]) st.ttl = cols[4];
-            if (cols[5]) st.wali = cols[5];
-            if (cols[6]) st.tglMasuk = cols[6];
-            if (cols[7]) st.alamat = cols[7];
-            if (cols[8]) st.status = cols[8];
-            updated++;
-          }
+      rows.forEach(cols => {
+        const rawId = String(cols[0] || '').trim();
+        const rawNis = String(cols[1] || '').trim();
+        const rawName = String(cols[2] || '').trim();
+        const rawGender = String(cols[3] || '').trim();
+        const rawTtl = String(cols[4] || '').trim();
+        const rawWali = String(cols[5] || '').trim();
+        const rawTglMasuk = String(cols[6] || '').trim();
+        const rawAlamat = String(cols[7] || '').trim();
+        const rawStatus = String(cols[8] || '').trim();
+
+        const st = (rawId && idMap[rawId.toUpperCase()]) || (rawNis && nisMap[rawNis.toUpperCase()]) || null;
+        if (st) {
+          if (rawNis) st.nis = rawNis;
+          if (rawName) st.name = rawName;
+          if (rawGender) st.gender = rawGender;
+          if (rawTtl) st.ttl = rawTtl;
+          if (rawWali) st.wali = rawWali;
+          if (rawTglMasuk) st.tglMasuk = rawTglMasuk;
+          if (rawAlamat) st.alamat = rawAlamat;
+          if (rawStatus) st.status = rawStatus;
+          st.updatedAt = Date.now();
+          updated++;
+        } else if (rawName) {
+          const targetClass = appData[state.santriClass];
+          if (!targetClass) { skipped++; return; }
+          if (!Array.isArray(targetClass.students)) targetClass.students = [];
+          const nextNo = targetClass.students.length > 0 ? Math.max(...targetClass.students.map(x => Number(x.no || 0))) + 1 : 1;
+          const newId = rawId || `MDT-${targetClass.code || 'KLS'}-${String(nextNo).padStart(3, '0')}`;
+          const newObj = {
+            id: newId,
+            no: nextNo,
+            nis: rawNis || '',
+            name: rawName,
+            gender: rawGender || 'L',
+            ttl: rawTtl || '',
+            wali: rawWali || '',
+            tglMasuk: rawTglMasuk || new Date().toISOString().slice(0, 10),
+            alamat: rawAlamat || '',
+            status: rawStatus || 'Aktif',
+            attendance: {},
+            attendanceUpdatedAt: {},
+            meta: {},
+            examLogs: [],
+            rapor: {},
+            updatedAt: Date.now()
+          };
+          targetClass.students.push(newObj);
+          idMap[newId.toUpperCase()] = newObj;
+          if (rawNis) nisMap[rawNis.toUpperCase()] = newObj;
+          added++;
+        } else {
+          skipped++;
         }
-        saveAll(true);
-        closeModal();
-        renderSantriView();
-        lucide.createIcons();
-        showToast(`${updated} biodata santri berhasil diperbarui dari CSV!`, 'success');
-      };
-      reader.readAsText(file, 'UTF-8');
+      });
+
+      if (updated === 0 && added === 0) {
+        showToast('Tidak ada data yang cocok atau valid. Pastikan kolom mengikuti template (ID_BARCODE, NIS, NAMA_SANTRI, ...).', 'warning');
+        return;
+      }
+      saveAll(true);
+      closeModal();
+      renderSantriView();
+      lucide.createIcons();
+      showToast(`Impor selesai: ${updated} diperbarui, ${added} baru ditambahkan${skipped ? `, ${skipped} dilewati` : ''}. Absensi lama tetap aman!`, 'success');
+    }
+
+    async function handleCsvBiodataUpload(e) {
+      const input = e.target;
+      const file = input.files && input.files[0];
+      if (!file) return;
+      try {
+        const lowerName = (file.name || '').toLowerCase();
+        if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
+          if (typeof XLSX === 'undefined') {
+            showToast('Modul Excel belum termuat. Periksa internet lalu muat ulang halaman.', 'error');
+            return;
+          }
+          const buf = await file.arrayBuffer();
+          const wb = XLSX.read(buf, { type: 'array' });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+          if (aoa.length < 2) { showToast('File Excel kosong!', 'error'); return; }
+          applyImportedStudentRows(aoa.slice(1));
+        } else {
+          const text = (await file.text()).replace(/^\uFEFF/, '');
+          const lines = text.split(/\r?\n/).filter(l => l.trim());
+          if (lines.length < 2) { showToast('File CSV kosong!', 'error'); return; }
+          const delim = detectCsvDelimiter(lines[0]);
+          const rows = lines.slice(1).map(l => parseCsvLine(l, delim));
+          applyImportedStudentRows(rows);
+        }
+      } catch (err) {
+        showToast('Gagal membaca file impor: ' + (err.message || err), 'error');
+      } finally {
+        input.value = '';
+      }
     }
 
     function openAddNewSantriModal() {
