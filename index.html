@@ -16,6 +16,9 @@
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <!-- QRCode.js untuk Generate Kartu QR Santri -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Firebase Realtime Database (compat) untuk Sinkronisasi Nilai Instan -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
@@ -775,6 +778,7 @@ footer{background:var(--mdt-navy)!important}
       SCHOOL: 'mdt_abdussalam_school_v3',
       SUBJECTS: 'mdt_abdussalam_subjects_v3',
       GAS: 'mdt_abdussalam_gas_v3',
+      FIREBASE: 'mdt_abdussalam_firebase_v1',
       CARD_DESIGN: 'mdt_abdussalam_card_design_v1',
       RAPOR_DESIGN: 'mdt_abdussalam_rapor_design_v1',
       AUTH: 'mdt_abdussalam_auth_v1',
@@ -915,6 +919,13 @@ footer{background:var(--mdt-navy)!important}
       }
       return { ...DEFAULT_GAS_CONFIG, ...saved };
     })();
+    const DEFAULT_FIREBASE_CONFIG = { databaseUrl: '', enabled: true, connected: false, lastSyncTime: null };
+    let firebaseConfig = (() => {
+      const saved = loadJSON(KEYS.FIREBASE, () => ({ ...DEFAULT_FIREBASE_CONFIG }));
+      return { ...DEFAULT_FIREBASE_CONFIG, ...(saved || {}) };
+    })();
+    let fbDb = null;
+    let fbListenersAttached = false;
     const DEFAULT_CARD_DESIGN = {
       ID_CARD: {
         headerColor: '#0b399c',
@@ -1070,6 +1081,7 @@ footer{background:var(--mdt-navy)!important}
     let cloudSyncPending = false;
     let cloudSyncApplying = false;
     let cloudPollTimer = null;
+    let deferredCloudRender = false;
 
     function scheduleCloudSync() {
       if (cloudSyncApplying || !gasConfig.autoSync || !gasConfig.webAppUrl) return;
@@ -1077,7 +1089,7 @@ footer{background:var(--mdt-navy)!important}
       cloudSyncTimer = setTimeout(() => {
         cloudSyncTimer = null;
         syncAllDataToDrive(true);
-      }, 1200);
+      }, 500);
     }
 
     function mergeRaporPeriodClient(oldP, incP, preferIncomingOnTie = true) {
@@ -1263,7 +1275,8 @@ footer{background:var(--mdt-navy)!important}
       if (cloudSyncBusy) return;
       cloudSyncBusy = true;
       try {
-        const response = await fetch(url + '?action=pull');
+        const sep = url.includes('?') ? '&' : '?';
+        const response = await fetch(`${url}${sep}action=pull&_ts=${Date.now()}`, { cache: 'no-store' });
         if (!response.ok) throw new Error('HTTP ' + response.status);
         const result = await response.json();
         if (result.status !== 'ok') throw new Error(result.message || 'Gagal mengambil database Drive.');
@@ -1288,7 +1301,10 @@ footer{background:var(--mdt-navy)!important}
         localStorage.setItem(KEYS.GAS, JSON.stringify(gasConfig));
         updateCloudBadge();
         if (!silent || !isUserActivelyEditingInput()) {
+          deferredCloudRender = false;
           renderCurrentTab();
+        } else {
+          deferredCloudRender = true;
         }
       } catch (err) {
         gasConfig.connected = false;
@@ -1309,7 +1325,8 @@ footer{background:var(--mdt-navy)!important}
       if (!url || !gasConfig.autoSync || !navigator.onLine) return;
       if (cloudSyncBusy || cloudSyncApplying || cloudSyncTimer || cloudSyncPending) return;
       try {
-        const res = await fetch(url + '?action=ping');
+        const sep = url.includes('?') ? '&' : '?';
+        const res = await fetch(`${url}${sep}action=ping&_ts=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) return;
         const ping = await res.json();
         if (ping.status !== 'ok') return;
@@ -1325,7 +1342,7 @@ footer{background:var(--mdt-navy)!important}
 
     function startCloudAutoPolling() {
       if (cloudPollTimer) clearInterval(cloudPollTimer);
-      cloudPollTimer = setInterval(checkCloudRevisionAndPull, 12000);
+      cloudPollTimer = setInterval(checkCloudRevisionAndPull, 4000);
     }
 
     function saveAll(notify = false) {
@@ -1384,10 +1401,385 @@ footer{background:var(--mdt-navy)!important}
       if (fav) fav.href = schoolConfig.appLogoUrl || '';
     }
 
+
+    // =========================================================================
+    // 3B. FIREBASE REALTIME DATABASE ENGINE (SINKRONISASI NILAI INSTAN < 1 DETIK)
+    // =========================================================================
+    function extractFirebaseUrl(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      const jsonMatch = s.match(/https:\/\/[a-zA-Z0-9.-]+\.(?:firebaseio\.com|firebasedatabase\.app)/);
+      if (jsonMatch) return jsonMatch[0].replace(/\/+$/, '');
+      return '';
+    }
+
+    function fbEncodeKey(key) {
+      return String(key || '')
+        .replace(/%/g, '%25')
+        .replace(/\//g, '%2F')
+        .replace(/\./g, '%2E')
+        .replace(/#/g, '%23')
+        .replace(/\$/g, '%24')
+        .replace(/\[/g, '%5B')
+        .replace(/\]/g, '%5D');
+    }
+
+    function fbDecodeKey(key) {
+      try { return decodeURIComponent(String(key || '')); } catch (e) { return String(key || ''); }
+    }
+
+    function applyFirebaseQueryParam() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const fbParam = extractFirebaseUrl(params.get('fb') || '');
+        if (fbParam) {
+          firebaseConfig.databaseUrl = fbParam;
+          firebaseConfig.enabled = true;
+          localStorage.setItem(KEYS.FIREBASE, JSON.stringify(firebaseConfig));
+          params.delete('fb');
+          const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
+          window.history.replaceState({}, document.title, cleanUrl);
+          showToast('Firebase Realtime otomatis terpasang dari link!', 'success');
+        }
+      } catch (e) {}
+    }
+
+    function detachFirebaseListeners() {
+      if (fbDb && fbListenersAttached) {
+        try {
+          fbDb.ref('.info/connected').off();
+          fbDb.ref('simadin/scores').off();
+          fbDb.ref('simadin/raporMeta').off();
+        } catch (e) {}
+      }
+      fbListenersAttached = false;
+    }
+
+    function applyFirebaseScoresSnapshot(tree) {
+      if (!tree || typeof tree !== 'object') return false;
+      let changed = false;
+      Object.keys(tree).forEach(encClass => {
+        const classKey = fbDecodeKey(encClass);
+        const clsObj = appData[classKey];
+        if (!clsObj || !Array.isArray(clsObj.students)) return;
+        const classNode = tree[encClass] || {};
+        Object.keys(classNode).forEach(encId => {
+          const stId = fbDecodeKey(encId);
+          const st = clsObj.students.find(s => String(s.id) === String(stId));
+          if (!st) return;
+          if (!st.rapor || typeof st.rapor !== 'object') st.rapor = {};
+          const stNode = classNode[encId] || {};
+          Object.keys(stNode).forEach(encPeriod => {
+            const periodKey = fbDecodeKey(encPeriod);
+            if (!st.rapor[periodKey]) {
+              st.rapor[periodKey] = { scores: {}, scoresUpdatedAt: {}, personality: { kelakuan: 'B', kerajinan: 'B', kerapihan: 'B' }, note: '', decision: 'NAIK', updatedAt: 0 };
+            }
+            const rep = st.rapor[periodKey];
+            if (!rep.scores || typeof rep.scores !== 'object') rep.scores = {};
+            if (!rep.scoresUpdatedAt || typeof rep.scoresUpdatedAt !== 'object') rep.scoresUpdatedAt = {};
+            const subjNode = stNode[encPeriod] || {};
+            Object.keys(subjNode).forEach(encSubj => {
+              const subjId = fbDecodeKey(encSubj);
+              const entry = subjNode[encSubj];
+              if (!entry || typeof entry !== 'object') return;
+              const fbTs = Number(entry.updatedAt || 0);
+              const localTs = Number(rep.scoresUpdatedAt[subjId] || 0);
+              if (fbTs > localTs) {
+                if (entry.deleted || entry.value === null || entry.value === undefined || entry.value === '') {
+                  if (Object.prototype.hasOwnProperty.call(rep.scores, subjId)) {
+                    delete rep.scores[subjId];
+                    changed = true;
+                  }
+                } else {
+                  const num = Math.max(0, Math.min(100, Number(entry.value)));
+                  if (rep.scores[subjId] !== num) {
+                    rep.scores[subjId] = num;
+                    changed = true;
+                  }
+                }
+                rep.scoresUpdatedAt[subjId] = fbTs;
+                if (fbTs > Number(rep.updatedAt || 0)) rep.updatedAt = fbTs;
+              }
+            });
+          });
+        });
+      });
+      return changed;
+    }
+
+    function applyFirebaseMetaSnapshot(tree) {
+      if (!tree || typeof tree !== 'object') return false;
+      let changed = false;
+      Object.keys(tree).forEach(encClass => {
+        const classKey = fbDecodeKey(encClass);
+        const clsObj = appData[classKey];
+        if (!clsObj || !Array.isArray(clsObj.students)) return;
+        const classNode = tree[encClass] || {};
+        Object.keys(classNode).forEach(encId => {
+          const stId = fbDecodeKey(encId);
+          const st = clsObj.students.find(s => String(s.id) === String(stId));
+          if (!st) return;
+          if (!st.rapor || typeof st.rapor !== 'object') st.rapor = {};
+          const stNode = classNode[encId] || {};
+          Object.keys(stNode).forEach(encPeriod => {
+            const periodKey = fbDecodeKey(encPeriod);
+            const entry = stNode[encPeriod];
+            if (!entry || typeof entry !== 'object') return;
+            if (!st.rapor[periodKey]) {
+              st.rapor[periodKey] = { scores: {}, scoresUpdatedAt: {}, personality: { kelakuan: 'B', kerajinan: 'B', kerapihan: 'B' }, note: '', decision: 'NAIK', updatedAt: 0 };
+            }
+            const rep = st.rapor[periodKey];
+            const fbTs = Number(entry.updatedAt || 0);
+            const localTs = Number(rep.updatedAt || 0);
+            if (fbTs > localTs) {
+              if (entry.personality) rep.personality = Object.assign({}, rep.personality || {}, entry.personality);
+              if (entry.note !== undefined) rep.note = entry.note;
+              if (entry.decision) rep.decision = entry.decision;
+              rep.updatedAt = fbTs;
+              changed = true;
+            }
+          });
+        });
+      });
+      return changed;
+    }
+
+    function initFirebaseRealtime() {
+      detachFirebaseListeners();
+      fbDb = null;
+      const url = extractFirebaseUrl(firebaseConfig.databaseUrl);
+      if (!url || !firebaseConfig.enabled) {
+        firebaseConfig.connected = false;
+        updateCloudBadge();
+        return false;
+      }
+      if (typeof firebase === 'undefined' || !firebase.initializeApp || !firebase.database) {
+        console.warn('SIMADIN Firebase SDK belum termuat.');
+        firebaseConfig.connected = false;
+        updateCloudBadge();
+        return false;
+      }
+      try {
+        const appName = 'simadin-rtdb';
+        let app = firebase.apps.find(a => a.name === appName);
+        if (app && app.options && app.options.databaseURL !== url) {
+          app.delete().catch(() => {});
+          app = null;
+        }
+        if (!app) {
+          app = firebase.initializeApp({ databaseURL: url }, appName);
+        }
+        fbDb = app.database();
+        fbListenersAttached = true;
+
+        fbDb.ref('.info/connected').on('value', snap => {
+          firebaseConfig.connected = Boolean(snap.val());
+          localStorage.setItem(KEYS.FIREBASE, JSON.stringify(firebaseConfig));
+          updateCloudBadge();
+          if (state.activeTab === 'cloud') renderCloudView();
+          if (typeof lucide !== 'undefined') lucide.createIcons();
+        });
+
+        fbDb.ref('simadin/scores').on('value', snap => {
+          const val = snap.val();
+          if (!val) return;
+          const changed = applyFirebaseScoresSnapshot(val);
+          if (changed) {
+            firebaseConfig.lastSyncTime = new Date().toLocaleTimeString('id-ID');
+            localStorage.setItem(KEYS.DB, JSON.stringify(appData));
+            localStorage.setItem(KEYS.FIREBASE, JSON.stringify(firebaseConfig));
+            if (!isUserActivelyEditingInput()) {
+              deferredCloudRender = false;
+              renderCurrentTab();
+              if (typeof lucide !== 'undefined') lucide.createIcons();
+            } else {
+              deferredCloudRender = true;
+            }
+          }
+        }, err => {
+          console.warn('SIMADIN Firebase scores listen error:', err);
+          firebaseConfig.connected = false;
+          updateCloudBadge();
+        });
+
+        fbDb.ref('simadin/raporMeta').on('value', snap => {
+          const val = snap.val();
+          if (!val) return;
+          const changed = applyFirebaseMetaSnapshot(val);
+          if (changed) {
+            firebaseConfig.lastSyncTime = new Date().toLocaleTimeString('id-ID');
+            localStorage.setItem(KEYS.DB, JSON.stringify(appData));
+            localStorage.setItem(KEYS.FIREBASE, JSON.stringify(firebaseConfig));
+            if (!isUserActivelyEditingInput()) {
+              deferredCloudRender = false;
+              renderCurrentTab();
+              if (typeof lucide !== 'undefined') lucide.createIcons();
+            } else {
+              deferredCloudRender = true;
+            }
+          }
+        }, err => {
+          console.warn('SIMADIN Firebase meta listen error:', err);
+        });
+
+        return true;
+      } catch (err) {
+        console.warn('SIMADIN Firebase init error:', err);
+        firebaseConfig.connected = false;
+        updateCloudBadge();
+        return false;
+      }
+    }
+
+    function pushSingleScoreToFirebase(classKey, studentId, periodKey, subjectId, scoreVal, updatedAt) {
+      if (!fbDb || !firebaseConfig.enabled) return;
+      try {
+        const path = `simadin/scores/${fbEncodeKey(classKey)}/${fbEncodeKey(studentId)}/${fbEncodeKey(periodKey)}/${fbEncodeKey(subjectId)}`;
+        const isDeleted = scoreVal === '' || scoreVal === null || scoreVal === undefined;
+        fbDb.ref(path).set({
+          value: isDeleted ? null : Number(scoreVal),
+          deleted: isDeleted,
+          updatedAt: Number(updatedAt || Date.now())
+        }).then(() => {
+          firebaseConfig.lastSyncTime = new Date().toLocaleTimeString('id-ID');
+          localStorage.setItem(KEYS.FIREBASE, JSON.stringify(firebaseConfig));
+        }).catch(err => {
+          console.warn('SIMADIN Firebase write score error:', err);
+        });
+      } catch (e) {}
+    }
+
+    function pushRaporMetaToFirebase(classKey, studentId, periodKey, rep) {
+      if (!fbDb || !firebaseConfig.enabled || !rep) return;
+      try {
+        const path = `simadin/raporMeta/${fbEncodeKey(classKey)}/${fbEncodeKey(studentId)}/${fbEncodeKey(periodKey)}`;
+        fbDb.ref(path).set({
+          personality: rep.personality || {},
+          note: rep.note || '',
+          decision: rep.decision || 'NAIK',
+          updatedAt: Number(rep.updatedAt || Date.now())
+        }).catch(err => {
+          console.warn('SIMADIN Firebase write meta error:', err);
+        });
+      } catch (e) {}
+    }
+
+    async function saveAndConnectFirebase() {
+      const input = document.getElementById('firebase-url-field');
+      const raw = input ? input.value.trim() : firebaseConfig.databaseUrl;
+      const url = extractFirebaseUrl(raw);
+      if (raw && !url) {
+        showToast('URL Firebase tidak valid. Contoh: https://nama-project-default-rtdb.asia-southeast1.firebasedatabase.app', 'error');
+        return;
+      }
+      firebaseConfig.databaseUrl = url;
+      firebaseConfig.enabled = Boolean(url);
+      localStorage.setItem(KEYS.FIREBASE, JSON.stringify(firebaseConfig));
+      if (!url) {
+        detachFirebaseListeners();
+        fbDb = null;
+        firebaseConfig.connected = false;
+        updateCloudBadge();
+        renderCloudView();
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        showToast('Koneksi Firebase dimatikan.', 'warning');
+        return;
+      }
+      showToast('Menghubungkan ke Firebase Realtime...', 'warning');
+      const ok = initFirebaseRealtime();
+      renderCloudView();
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+      if (ok) showToast('Firebase diaktifkan! Menunggu status tersambung...', 'success');
+      else showToast('Gagal inisialisasi Firebase. Periksa URL dan koneksi internet.', 'error');
+    }
+
+    async function pushAllScoresToFirebase() {
+      if (!fbDb || !firebaseConfig.enabled) {
+        showToast('Hubungkan Firebase terlebih dahulu.', 'error');
+        return;
+      }
+      showToast('Mengirim semua nilai ke Firebase...', 'warning');
+      try {
+        const scoresPayload = {};
+        const metaPayload = {};
+        const now = Date.now();
+        Object.keys(appData || {}).forEach(classKey => {
+          const encClass = fbEncodeKey(classKey);
+          (appData[classKey].students || []).forEach(st => {
+            const encId = fbEncodeKey(st.id);
+            Object.keys(st.rapor || {}).forEach(periodKey => {
+              const rp = st.rapor[periodKey] || {};
+              const encPeriod = fbEncodeKey(periodKey);
+              const tsMap = rp.scoresUpdatedAt || {};
+              const sKeys = new Set([...Object.keys(rp.scores || {}), ...Object.keys(tsMap)]);
+              sKeys.forEach(subjId => {
+                const hasVal = Object.prototype.hasOwnProperty.call(rp.scores || {}, subjId);
+                const encSubj = fbEncodeKey(subjId);
+                if (!scoresPayload[encClass]) scoresPayload[encClass] = {};
+                if (!scoresPayload[encClass][encId]) scoresPayload[encClass][encId] = {};
+                if (!scoresPayload[encClass][encId][encPeriod]) scoresPayload[encClass][encId][encPeriod] = {};
+                scoresPayload[encClass][encId][encPeriod][encSubj] = {
+                  value: hasVal ? Number(rp.scores[subjId]) : null,
+                  deleted: !hasVal,
+                  updatedAt: Number(tsMap[subjId] || rp.updatedAt || now)
+                };
+              });
+              if (!metaPayload[encClass]) metaPayload[encClass] = {};
+              if (!metaPayload[encClass][encId]) metaPayload[encClass][encId] = {};
+              metaPayload[encClass][encId][encPeriod] = {
+                personality: rp.personality || {},
+                note: rp.note || '',
+                decision: rp.decision || 'NAIK',
+                updatedAt: Number(rp.updatedAt || now)
+              };
+            });
+          });
+        });
+        await fbDb.ref('simadin/scores').update(scoresPayload);
+        await fbDb.ref('simadin/raporMeta').update(metaPayload);
+        firebaseConfig.lastSyncTime = new Date().toLocaleTimeString('id-ID');
+        localStorage.setItem(KEYS.FIREBASE, JSON.stringify(firebaseConfig));
+        renderCloudView();
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        showToast('Semua nilai berhasil dikirim ke Firebase Realtime!', 'success');
+      } catch (e) {
+        showToast('Gagal kirim ke Firebase: ' + (e.message || e), 'error');
+      }
+    }
+
+    async function pullAllScoresFromFirebase() {
+      if (!fbDb || !firebaseConfig.enabled) {
+        showToast('Hubungkan Firebase terlebih dahulu.', 'error');
+        return;
+      }
+      showToast('Menarik nilai dari Firebase...', 'warning');
+      try {
+        const [sSnap, mSnap] = await Promise.all([
+          fbDb.ref('simadin/scores').once('value'),
+          fbDb.ref('simadin/raporMeta').once('value')
+        ]);
+        const c1 = applyFirebaseScoresSnapshot(sSnap.val());
+        const c2 = applyFirebaseMetaSnapshot(mSnap.val());
+        if (c1 || c2) {
+          localStorage.setItem(KEYS.DB, JSON.stringify(appData));
+        }
+        firebaseConfig.lastSyncTime = new Date().toLocaleTimeString('id-ID');
+        localStorage.setItem(KEYS.FIREBASE, JSON.stringify(firebaseConfig));
+        renderCurrentTab();
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        showToast(c1 || c2 ? 'Nilai terbaru dari Firebase berhasil diterapkan!' : 'Data sudah sama dengan Firebase.', 'success');
+      } catch (e) {
+        showToast('Gagal tarik dari Firebase: ' + (e.message || e), 'error');
+      }
+    }
+
     function updateCloudBadge() {
       const badge = document.getElementById('cloud-badge');
       if (!badge) return;
-      if (gasConfig.webAppUrl && gasConfig.connected) {
+      if (firebaseConfig.databaseUrl && firebaseConfig.enabled && firebaseConfig.connected) {
+        badge.className = 'px-2.5 py-1.5 text-[11px] font-bold rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Firebase Realtime`;
+      } else if (gasConfig.webAppUrl && gasConfig.connected) {
         badge.className = 'px-2.5 py-1.5 text-[11px] font-bold rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5';
         badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Cloud Sheets Aktif`;
       } else if (gasConfig.webAppUrl) {
@@ -4649,6 +5041,8 @@ function printBatchCards(){
       }
       rep.scoresUpdatedAt[subjectId] = now;
       rep.updatedAt = now;
+      const periodKey = getRaporPeriodKey();
+      pushSingleScoreToFirebase(state.nilaiClass, studentId, periodKey, subjectId, rawVal === '' || rawVal === null ? null : rep.scores[subjectId], now);
       saveAll();
       // Re-render to update live ranking across class
       renderNilaiView();
@@ -4731,6 +5125,7 @@ function printBatchCards(){
       rep.note = document.getElementById('rep-note').value.trim();
       rep.decision = document.getElementById('rep-decision').value;
       rep.updatedAt = Date.now();
+      pushRaporMetaToFirebase(state.nilaiClass, studentId, getRaporPeriodKey(), rep);
       saveAll(true);
       closeModal();
     }
@@ -5412,13 +5807,19 @@ function readDatabase_(ctx) {
 function writeDatabase_(ctx, db) {
   const it = ctx.root.getFilesByName(SIMADIN_CFG.DATA_FILE);
   const old = it.hasNext() ? it.next() : null;
-  if (old) {
-    const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd_HHmmss');
-    old.makeCopy('simadin_database_' + stamp + '.json', ctx.backup);
-  }
   const content = JSON.stringify(db);
   if (old) old.setContent(content); else ctx.root.createFile(SIMADIN_CFG.DATA_FILE, content, MimeType.PLAIN_TEXT);
-  pruneBackups_(ctx.backup);
+  if (old) {
+    const props = PropertiesService.getScriptProperties();
+    const lastBackup = Number(props.getProperty('SIMADIN_LAST_BACKUP_MS') || 0);
+    const nowMs = Date.now();
+    if (nowMs - lastBackup > 10 * 60 * 1000) {
+      const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd_HHmmss');
+      old.makeCopy('simadin_database_' + stamp + '.json', ctx.backup);
+      props.setProperty('SIMADIN_LAST_BACKUP_MS', String(nowMs));
+      pruneBackups_(ctx.backup);
+    }
+  }
 }
 
 function pruneBackups_(folder) {
@@ -5599,6 +6000,50 @@ function initializeSimadinDrive() {
             </div>
           </div>
 
+          <!-- Firebase Realtime Database (Sinkronisasi Nilai Instan) -->
+          <div class="lg:col-span-7 space-y-6">
+            <div class="bg-white rounded-2xl border border-amber-200 shadow-xs p-6">
+              <div class="flex flex-wrap items-start justify-between gap-2 mb-1">
+                <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                  <i data-lucide="zap" class="w-5 h-5 text-amber-500"></i> Firebase Realtime Sync (Instan &lt; 1 Detik)
+                </h2>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${firebaseConfig.connected ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (firebaseConfig.databaseUrl && firebaseConfig.enabled ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-slate-100 text-slate-600 border border-slate-200')}">
+                  ${firebaseConfig.connected ? 'Tersambung Realtime' : (firebaseConfig.databaseUrl && firebaseConfig.enabled ? 'Menghubungkan...' : 'Belum Aktif')}
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 mb-4">Saat nilai diubah di HP B, otomatis langsung muncul di HP A dalam hitungan milidetik. Google Drive tetap aktif sebagai backup.</p>
+
+              <div class="space-y-3.5">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Firebase Realtime Database URL</label>
+                  <input type="text" id="firebase-url-field" value="${firebaseConfig.databaseUrl || ''}" placeholder="https://nama-project-default-rtdb.asia-southeast1.firebasedatabase.app" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-mono" />
+                </div>
+
+                <label class="flex items-center gap-2.5 p-3 rounded-xl bg-amber-50/60 border border-amber-200 cursor-pointer">
+                  <input type="checkbox" ${firebaseConfig.enabled ? 'checked' : ''} onchange="firebaseConfig.enabled = this.checked; localStorage.setItem(KEYS.FIREBASE, JSON.stringify(firebaseConfig)); initFirebaseRealtime(); renderCloudView(); if(typeof lucide!=='undefined') lucide.createIcons();" class="rounded text-amber-600" />
+                  <span class="text-xs font-bold text-slate-800">Aktifkan Sinkronisasi Nilai Realtime Firebase</span>
+                </label>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <button onclick="saveAndConnectFirebase()" class="py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer">Simpan &amp; Hubungkan</button>
+                  <button onclick="pushAllScoresToFirebase()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Kirim Nilai ke Firebase</button>
+                  <button onclick="pullAllScoresFromFirebase()" class="py-2.5 px-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold cursor-pointer">Tarik Nilai dari Firebase</button>
+                </div>
+
+                ${firebaseConfig.lastSyncTime ? `<div class="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 font-semibold">Update realtime terakhir: ${firebaseConfig.lastSyncTime}</div>` : ''}
+
+                <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 text-xs text-slate-700 space-y-1.5">
+                  <div class="font-extrabold text-slate-900">Cara pasang cepat (gratis):</div>
+                  <ol class="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
+                    <li>Buka <a href="https://console.firebase.google.com/" target="_blank" class="text-[#1248b8] font-bold underline">console.firebase.google.com</a> lalu buat project baru.</li>
+                    <li>Masuk ke menu <b>Build &rarr; Realtime Database &rarr; Create Database</b> (pilih server Singapura <code>asia-southeast1</code>, mode <b>Test mode</b>).</li>
+                    <li>Salin URL database (format <code>https://...-rtdb.asia-southeast1.firebasedatabase.app</code>) lalu tempel di kolom atas &amp; klik <b>Simpan &amp; Hubungkan</b>.</li>
+                    <li>Tempel URL yang sama di HP lain (atau tambahkan <code>?fb=URL_FIREBASE</code> di akhir link GitHub Pages Anda), lalu klik <b>Kirim Nilai ke Firebase</b> sekali dari HP utama.</li>
+                  </ol>
+                </div>
+              </div>
+            </div>
+          </div>
 
         </div>
       `;
@@ -5664,7 +6109,8 @@ function initializeSimadinDrive() {
       if (!url) { showToast('Isi URL Google Script dahulu.', 'error'); return; }
       showToast('Menarik data dari Google Drive...', 'warning');
       try {
-        const res = await fetch(`${url}?action=pull`);
+        const sep = url.includes('?') ? '&' : '?';
+        const res = await fetch(`${url}${sep}action=pull&_ts=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const json = await res.json();
         if (json.status !== 'ok') throw new Error(json.message || 'Respons server tidak valid.');
@@ -8080,6 +8526,8 @@ function replaceStudentNfcCard(ck,id){const st=appData[ck]&&appData[ck].students
 
     window.addEventListener('DOMContentLoaded', () => {
       applyGasFromQueryParam();
+      applyFirebaseQueryParam();
+      initFirebaseRealtime();
       const initYearSel = document.getElementById('global-academic-year');
       if (initYearSel) {
         if (!Array.from(initYearSel.options).some(o => o.value === state.academicYear)) {
@@ -8103,7 +8551,32 @@ function replaceStudentNfcCard(ck,id){const st=appData[ck]&&appData[ck].students
       startCloudAutoPolling();
       window.addEventListener('focus', () => { checkCloudRevisionAndPull(); });
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) checkCloudRevisionAndPull();
+        if (document.hidden) {
+          if (cloudSyncTimer) {
+            clearTimeout(cloudSyncTimer);
+            cloudSyncTimer = null;
+            syncAllDataToDrive(true);
+          }
+        } else {
+          checkCloudRevisionAndPull();
+        }
+      });
+      window.addEventListener('pagehide', () => {
+        if (cloudSyncTimer) {
+          clearTimeout(cloudSyncTimer);
+          cloudSyncTimer = null;
+          syncAllDataToDrive(true);
+        }
+      });
+      document.addEventListener('focusout', () => {
+        if (deferredCloudRender) {
+          setTimeout(() => {
+            if (deferredCloudRender && !isUserActivelyEditingInput()) {
+              deferredCloudRender = false;
+              renderCurrentTab();
+            }
+          }, 150);
+        }
       });
       window.addEventListener('online', () => {
         if (cloudSyncPending || cloudSyncTimer) syncAllDataToDrive(true);
