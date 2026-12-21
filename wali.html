@@ -19,22 +19,38 @@
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     const ONESIGNAL_APP_ID = "03c9bd3a-8285-43fa-83de-c2e75e6e446d";
+    window._osReady = false;
+    window._osInitError = "";
+    let _osInitResolve;
+    window._osReadyPromise = new Promise(resolve => { _osInitResolve = resolve; });
+
     OneSignalDeferred.push(async function(OneSignal) {
       try {
         const inSubdir = window.location.pathname.startsWith('/mdt-abdussalam');
-        await OneSignal.init({
+        const cfg = {
           appId: ONESIGNAL_APP_ID,
-          serviceWorkerPath: inSubdir ? "mdt-abdussalam/OneSignalSDKWorker.js" : "OneSignalSDKWorker.js",
-          serviceWorkerParam: { scope: inSubdir ? "/mdt-abdussalam/" : "/" },
           notifyButton: { enable: false },
           allowLocalhostAsSecureOrigin: true
-        });
+        };
+        if (inSubdir) {
+          cfg.serviceWorkerPath = "mdt-abdussalam/OneSignalSDKWorker.js";
+          cfg.serviceWorkerParam = { scope: "/mdt-abdussalam/" };
+        }
+        await OneSignal.init(cfg);
+        window._osReady = true;
+        if (OneSignal.User && OneSignal.User.PushSubscription) {
+          OneSignal.User.PushSubscription.addEventListener('change', () => {
+            if (typeof updatePushStatusUI === 'function') updatePushStatusUI();
+          });
+        }
         if (typeof updatePushStatusUI === 'function') updatePushStatusUI();
-        OneSignal.User.PushSubscription.addEventListener('change', () => {
-          if (typeof updatePushStatusUI === 'function') updatePushStatusUI();
-        });
       } catch (err) {
+        window._osReady = false;
+        window._osInitError = (err && err.message) ? String(err.message) : String(err);
         console.warn('OneSignal init:', err);
+        if (typeof updatePushStatusUI === 'function') updatePushStatusUI();
+      } finally {
+        if (_osInitResolve) _osInitResolve(window._osReady);
       }
     });
   </script>
@@ -196,7 +212,7 @@
           </label>
           <div id="push-status-box" class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
             <span class="font-bold text-slate-700">Status Push Notification (OneSignal)</span>
-            <span id="push-status-badge" class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-slate-200 text-slate-600">Memeriksa...</span>
+            <span id="push-status-badge" class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-slate-200 text-slate-600 whitespace-nowrap shrink-0">Memeriksa...</span>
           </div>
           <button onclick="requestBrowserNotifPermission()" class="w-full py-2.5 px-4 rounded-xl bg-[#0b399c] hover:bg-[#092d7c] text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer transition">
             <i data-lucide="bell-ring" class="w-4 h-4"></i> Aktifkan Notifikasi Kehadiran HP
@@ -483,10 +499,8 @@
 
     function logoutWali() {
       setupAutoPoll(false);
-      if (window.OneSignalDeferred) {
-        OneSignalDeferred.push(async function(OneSignal) {
-          try { await OneSignal.logout(); } catch (_) {}
-        });
+      if (window._osReady && window.OneSignal) {
+        try { window.OneSignal.logout(); } catch (_) {}
       }
       localStorage.removeItem(STORE_KEYS.SESSION);
       localStorage.removeItem(STORE_KEYS.CACHE);
@@ -692,15 +706,24 @@
       return String(st.nis || st.id || portalState.code || '').trim();
     }
 
+    async function waitForOneSignal(timeoutMs = 5000) {
+      if (window._osReady) return true;
+      if (!window._osReadyPromise) return false;
+      const timer = new Promise(resolve => setTimeout(() => resolve(false), timeoutMs));
+      return await Promise.race([window._osReadyPromise, timer]);
+    }
+
     function syncOneSignalUser() {
       const extId = getWaliExternalId();
       if (!extId || !window.OneSignalDeferred) return;
-      OneSignalDeferred.push(async function(OneSignal) {
+      waitForOneSignal(6000).then(ready => {
+        if (!ready || !window.OneSignal) return;
+        const sub = window.OneSignal.User && window.OneSignal.User.PushSubscription;
+        if (!sub || !sub.optedIn) return;
         try {
-          await OneSignal.login(extId);
-          updatePushStatusUI();
+          window.OneSignal.login(extId).then(() => updatePushStatusUI()).catch(err => console.warn('OneSignal login:', err));
         } catch (err) {
-          console.warn('OneSignal login:', err);
+          console.warn('OneSignal login sync:', err);
         }
       });
     }
@@ -708,59 +731,80 @@
     function updatePushStatusUI() {
       const badge = document.getElementById('push-status-badge');
       if (!badge) return;
-      if (!window.OneSignal || !window.OneSignal.User || !window.OneSignal.User.PushSubscription) {
-        if ('Notification' in window && Notification.permission === 'granted') {
-          badge.textContent = 'Diizinkan Browser';
-          badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700';
-        } else {
-          badge.textContent = 'Belum Aktif';
-          badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-slate-200 text-slate-600';
+      const base = 'px-2.5 py-1 rounded-full text-[10px] font-extrabold whitespace-nowrap shrink-0 ';
+      if (window._osReady && window.OneSignal && window.OneSignal.User && window.OneSignal.User.PushSubscription) {
+        const optedIn = !!window.OneSignal.User.PushSubscription.optedIn;
+        const perm = !!window.OneSignal.Notifications.permission;
+        if (optedIn && perm) {
+          badge.textContent = 'Aktif (' + (getWaliExternalId() || 'OK') + ')';
+          badge.className = base + 'bg-emerald-100 text-emerald-700';
+          return;
         }
-        return;
       }
-      const optedIn = !!window.OneSignal.User.PushSubscription.optedIn;
-      const perm = window.OneSignal.Notifications.permission;
-      if (optedIn && perm) {
-        badge.textContent = 'Aktif (' + (getWaliExternalId() || 'OK') + ')';
-        badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700';
-      } else if ('Notification' in window && Notification.permission === 'denied') {
+      if ('Notification' in window && Notification.permission === 'denied') {
         badge.textContent = 'Diblokir Browser';
-        badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700';
+        badge.className = base + 'bg-rose-100 text-rose-700';
+      } else if (window._osInitError) {
+        badge.textContent = 'Perlu Cek Setup';
+        badge.className = base + 'bg-rose-100 text-rose-700';
+      } else if ('Notification' in window && Notification.permission === 'granted' && !window._osReady) {
+        badge.textContent = 'Izin Browser Aktif';
+        badge.className = base + 'bg-sky-100 text-sky-700';
       } else {
         badge.textContent = 'Belum Aktif';
-        badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-700';
+        badge.className = base + 'bg-amber-100 text-amber-700';
       }
     }
 
     async function requestBrowserNotifPermission() {
-      if (window.OneSignalDeferred) {
-        OneSignalDeferred.push(async function(OneSignal) {
-          try {
-            const extId = getWaliExternalId();
-            if (extId) await OneSignal.login(extId);
-            await OneSignal.Notifications.requestPermission();
-            if (OneSignal.User.PushSubscription && !OneSignal.User.PushSubscription.optedIn) {
-              await OneSignal.User.PushSubscription.optIn();
-            }
-            updatePushStatusUI();
-            if (OneSignal.Notifications.permission) {
-              showToast('Notifikasi kehadiran HP aktif untuk NIS ' + (extId || '') + '!', 'success');
-            } else {
-              showToast('Izin notifikasi belum diaktifkan di browser.', 'error');
-            }
-          } catch (err) {
-            showToast('Gagal mengaktifkan notifikasi: ' + err.message, 'error');
-          }
-        });
-        return;
-      }
       if (!('Notification' in window)) {
         showToast('Browser ini belum mendukung notifikasi layar.', 'error');
         return;
       }
-      const perm = await Notification.requestPermission();
-      if (perm === 'granted') showToast('Notifikasi layar aktif!', 'success');
-      else showToast('Izin notifikasi ditolak di browser.', 'error');
+
+      const extId = getWaliExternalId();
+
+      // 1. Minta izin browser terlebih dahulu secara langsung (aman di Android Chrome & iOS PWA)
+      let perm = Notification.permission;
+      if (perm === 'default') {
+        try {
+          perm = await Notification.requestPermission();
+        } catch (err) {
+          showToast('Gagal meminta izin browser: ' + err.message, 'error');
+          return;
+        }
+      }
+      if (perm === 'denied') {
+        updatePushStatusUI();
+        showToast('Izin notifikasi diblokir. Aktifkan di Pengaturan Situs browser HP Anda.', 'error');
+        return;
+      }
+
+      // 2. Pastikan OneSignal selesai init sebelum memanggil PushSubscription / login
+      const ready = await waitForOneSignal(5000);
+      if (!ready || !window.OneSignal) {
+        updatePushStatusUI();
+        const reason = window._osInitError
+          ? ` (${window._osInitError})`
+          : ' (pastikan OneSignalSDKWorker.js sudah terunggah & Site URL di OneSignal sesuai).';
+        showToast('Izin browser aktif, namun layanan OneSignal belum siap' + reason, 'error');
+        return;
+      }
+
+      try {
+        const os = window.OneSignal;
+        if (os.User && os.User.PushSubscription && !os.User.PushSubscription.optedIn) {
+          await os.User.PushSubscription.optIn();
+        }
+        if (extId) {
+          await os.login(extId);
+        }
+        updatePushStatusUI();
+        showToast('Notifikasi kehadiran HP aktif untuk NIS ' + (extId || '') + '!', 'success');
+      } catch (err) {
+        updatePushStatusUI();
+        showToast('Gagal mendaftarkan perangkat ke OneSignal: ' + (err && err.message ? err.message : err), 'error');
+      }
     }
 
     window.addEventListener('DOMContentLoaded', () => {
