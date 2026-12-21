@@ -4815,8 +4815,16 @@ footer{background:var(--mdt-navy)!important}
 
     function openAddNewSantriModal() {
       const cls = appData[state.santriClass];
-      const nextNo = cls.students.length > 0 ? Math.max(...cls.students.map(s => s.no)) + 1 : 1;
-      const autoId = `MDT-${cls.code}-${String(nextNo).padStart(3, '0')}`;
+      if (!cls) return;
+      if (!Array.isArray(cls.students)) cls.students = [];
+      const existingIds = new Set(cls.students.map(s => String(s.id || '').toUpperCase()));
+      const deletedMap = cls.deletedStudents || {};
+      let nextNo = cls.students.length > 0 ? Math.max(0, ...cls.students.map(s => Number(s.no) || 0)) + 1 : 1;
+      let autoId = `MDT-${cls.code || 'KLS'}-${String(nextNo).padStart(3, '0')}`;
+      while (existingIds.has(autoId.toUpperCase()) || deletedMap[autoId.toUpperCase()]) {
+        nextNo++;
+        autoId = `MDT-${cls.code || 'KLS'}-${String(nextNo).padStart(3, '0')}`;
+      }
       const autoNis = getNextUniqueNIS();
       const todayIso = new Date().toISOString().slice(0, 10);
 
@@ -4889,23 +4897,38 @@ footer{background:var(--mdt-navy)!important}
     function submitAddNewSantri(e) {
       e.preventDefault();
       const cls = appData[state.santriClass];
+      if (!cls) { showToast('Kelas tujuan tidak ditemukan.', 'error'); return; }
+      if (!Array.isArray(cls.students)) cls.students = [];
+      const newId = document.getElementById('add-id').value.trim().toUpperCase();
+      if (!newId) { showToast('ID Barcode wajib diisi.', 'error'); return; }
+      if (cls.students.some(s => String(s.id || '').toUpperCase() === newId)) {
+        showToast(`ID Barcode ${newId} sudah dipakai di kelas ini. Gunakan ID lain.`, 'error');
+        return;
+      }
+      if (cls.deletedStudents && cls.deletedStudents[newId]) {
+        delete cls.deletedStudents[newId];
+      }
+      const parsedNo = parseInt(document.getElementById('add-no').value, 10);
+      const now = Date.now();
       cls.students.push({
-        id: document.getElementById('add-id').value.trim().toUpperCase(),
+        id: newId,
         nis: document.getElementById('add-nis').value.trim(),
         nfc_uid: '',
-        no: parseInt(document.getElementById('add-no').value, 10),
+        no: Number.isFinite(parsedNo) ? parsedNo : (cls.students.length + 1),
         name: document.getElementById('add-name').value.trim(),
         gender: document.getElementById('add-gender').value,
         wali: document.getElementById('add-wali').value.trim() || '-',
-        tglMasuk: document.getElementById('add-tgl-masuk').value,
+        tglMasuk: document.getElementById('add-tgl-masuk').value || new Date().toISOString().slice(0, 10),
         ttl: document.getElementById('add-ttl').value.trim(),
         alamat: document.getElementById('add-alamat').value.trim(),
         attendance: {},
+        attendanceUpdatedAt: {},
         meta: {},
         examLogs: [],
-        rapor: {}
+        rapor: {},
+        updatedAt: now
       });
-      cls.students.sort((a, b) => a.no - b.no);
+      cls.students.sort((a, b) => Number(a.no || 0) - Number(b.no || 0));
       saveAll(true);
       closeModal();
       renderSantriView();
