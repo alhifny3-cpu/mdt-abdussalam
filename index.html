@@ -934,6 +934,16 @@ footer{background:var(--mdt-navy)!important}
     let fbFullSyncTimer = null;
     let fbApplying = false;
     let fbLastFullTs = 0;
+    let localMetaTs = (() => {
+      try {
+        return JSON.parse(localStorage.getItem('simadin_meta_ts_v1') || '{}') || {};
+      } catch (e) { return {}; }
+    })();
+    function bumpMetaTs(key) {
+      localMetaTs[key] = Date.now();
+      try { localStorage.setItem('simadin_meta_ts_v1', JSON.stringify(localMetaTs)); } catch (e) {}
+      return localMetaTs[key];
+    }
     const DEFAULT_CARD_DESIGN = {
       ID_CARD: {
         headerColor: '#0b399c',
@@ -1157,9 +1167,22 @@ footer{background:var(--mdt-navy)!important}
       Object.keys(cloudDb || {}).forEach(classKey => {
         const inc = cloudDb[classKey] || {};
         const prev = out[classKey] || {};
+        const deletedMap = Object.assign({}, prev.deletedStudents || {});
+        Object.keys(inc.deletedStudents || {}).forEach(id => {
+          deletedMap[String(id)] = Math.max(Number(deletedMap[id] || 0), Number(inc.deletedStudents[id] || 0));
+        });
         const byId = {};
-        (prev.students || []).forEach(s => { if (s && s.id) byId[String(s.id)] = s; });
+        (prev.students || []).forEach(s => {
+          if (!s || !s.id) return;
+          const sid = String(s.id);
+          if (deletedMap[sid] && Number(s.updatedAt || 0) <= Number(deletedMap[sid])) return;
+          byId[sid] = s;
+        });
         (inc.students || []).forEach(s => {
+          if (s && s.id) {
+            const sid = String(s.id);
+            if (deletedMap[sid] && Number(s.updatedAt || 0) <= Number(deletedMap[sid])) return;
+          }
           if (!s || !s.id) return;
           const old = byId[String(s.id)] || {};
           const merged = Object.assign({}, old, s);
@@ -1216,6 +1239,7 @@ footer{background:var(--mdt-navy)!important}
         out[classKey] = {
           code: inc.code || prev.code || classKey,
           title: inc.title || prev.title || classKey,
+          deletedStudents: deletedMap,
           students: Object.keys(byId).map(id => byId[id]).sort((a, b) => Number(a.no || 0) - Number(b.no || 0))
         };
       });
@@ -4623,7 +4647,7 @@ footer{background:var(--mdt-navy)!important}
     function removeStudentPhoto(studentId) {
       const st = appData[state.santriClass].students.find(s => s.id === studentId);
       if (!st) return;
-      delete st.photoDataUrl;
+      st.photoDataUrl = '';
       saveAll(true);
       openEditSantriBioModal(studentId);
     }
@@ -4752,10 +4776,23 @@ footer{background:var(--mdt-navy)!important}
           <p class="text-xs text-slate-600">Yakin menghapus <strong>${name}</strong> dari kelas <strong>${state.santriClass}</strong>?</p>
           <div class="mt-5 flex justify-end gap-2">
             <button onclick="closeModal()" class="px-4 py-2 rounded-lg text-xs font-bold bg-slate-100 cursor-pointer">Batal</button>
-            <button onclick="appData[state.santriClass].students = appData[state.santriClass].students.filter(s => s.id !== '${studentId}'); saveAll(); closeModal(); renderSantriView(); lucide.createIcons(); showToast('Santri dihapus.', 'warning');" class="px-4 py-2 rounded-lg text-xs font-bold bg-rose-600 text-white cursor-pointer">Hapus</button>
+            <button onclick="deleteSantriConfirmed('${studentId}')" class="px-4 py-2 rounded-lg text-xs font-bold bg-rose-600 text-white cursor-pointer">Hapus</button>
           </div>
         </div>
       `);
+    }
+
+    function deleteSantriConfirmed(studentId) {
+      const cls = appData[state.santriClass];
+      if (!cls) return;
+      if (!cls.deletedStudents || typeof cls.deletedStudents !== 'object') cls.deletedStudents = {};
+      cls.deletedStudents[String(studentId)] = Date.now();
+      cls.students = (cls.students || []).filter(s => String(s.id) !== String(studentId));
+      saveAll();
+      closeModal();
+      renderSantriView();
+      lucide.createIcons();
+      showToast('Santri dihapus permanen.', 'warning');
     }
 
     function openNfcPairingModal(studentId) {
@@ -6055,9 +6092,22 @@ function mergeDatabase_(current, incoming) {
   Object.keys(incoming || {}).forEach(classKey => {
     const inc = incoming[classKey] || {};
     const prev = out[classKey] || {};
+    const deletedMap = Object.assign({}, prev.deletedStudents || {});
+    Object.keys(inc.deletedStudents || {}).forEach(id => {
+      deletedMap[String(id)] = Math.max(Number(deletedMap[id] || 0), Number(inc.deletedStudents[id] || 0));
+    });
     const byId = {};
-    (prev.students || []).forEach(s => { if (s && s.id) byId[String(s.id)] = s; });
+    (prev.students || []).forEach(s => {
+      if (!s || !s.id) return;
+      const sid = String(s.id);
+      if (deletedMap[sid] && Number(s.updatedAt || 0) <= Number(deletedMap[sid])) return;
+      byId[sid] = s;
+    });
     (inc.students || []).forEach(s => {
+      if (s && s.id) {
+        const sid = String(s.id);
+        if (deletedMap[sid] && Number(s.updatedAt || 0) <= Number(deletedMap[sid])) return;
+      }
       if (!s || !s.id) return;
       const old = byId[String(s.id)] || {};
       const merged = Object.assign({}, old, s);
@@ -6099,7 +6149,7 @@ function mergeDatabase_(current, incoming) {
       merged.examLogs = mergeExamLogs_(old.examLogs || [], s.examLogs || []);
       byId[String(s.id)] = merged;
     });
-    out[classKey] = {code:inc.code || prev.code || classKey, title:inc.title || prev.title || classKey, students:Object.keys(byId).map(id => byId[id]).sort((a,b) => Number(a.no || 0) - Number(b.no || 0))};
+    out[classKey] = {code:inc.code || prev.code || classKey, title:inc.title || prev.title || classKey, deletedStudents:deletedMap, students:Object.keys(byId).map(id => byId[id]).sort((a,b) => Number(a.no || 0) - Number(b.no || 0))};
   });
   return out;
 }
@@ -6122,7 +6172,7 @@ function buildPullResponse_(db) {
   Object.keys(db.data || {}).forEach(classKey => {
     const cls=db.data[classKey] || {};
     (cls.students || []).forEach(st => {
-      students.push(Object.assign({}, st, {classKey:classKey}));
+      students.push(Object.assign({}, st, {classKey:classKey, attendanceUpdatedAt:st.attendanceUpdatedAt || {}}));
       Object.keys(st.attendance || {}).forEach(date => {
         const status=st.attendance[date]; if (!status) return;
         const m=(st.meta && st.meta[date]) || {};
@@ -6497,7 +6547,8 @@ function initializeSimadinDrive() {
         cardDesignConfig,
         raporDesignConfig,
         teachersList,
-        teacherAttendance
+        teacherAttendance,
+        metaTs: { ...localMetaTs }
       };
     }
 
@@ -6508,21 +6559,38 @@ function initializeSimadinDrive() {
         ...settings.schoolConfig,
         waliKelas: { ...DEFAULT_SCHOOL_CONFIG.waliKelas, ...(settings.schoolConfig.waliKelas || {}) }
       };
-      if (Array.isArray(settings.subjectsList) && settings.subjectsList.length) subjectsList = settings.subjectsList;
+      const rMeta = (settings.metaTs && typeof settings.metaTs === 'object') ? settings.metaTs : {};
+      const rSubjTs = Number(rMeta.subjects || 0);
+      const lSubjTs = Number(localMetaTs.subjects || 0);
+      if (Array.isArray(settings.subjectsList) && (rSubjTs > lSubjTs || (rSubjTs === lSubjTs && settings.subjectsList.length && !subjectsList.length))) {
+        subjectsList = settings.subjectsList;
+        localMetaTs.subjects = Math.max(lSubjTs, rSubjTs);
+      } else if (Array.isArray(settings.subjectsList) && settings.subjectsList.length && rSubjTs === 0 && lSubjTs === 0) {
+        subjectsList = settings.subjectsList;
+      }
       if (settings.cardDesignConfig) cardDesignConfig = settings.cardDesignConfig;
       if (settings.raporDesignConfig) raporDesignConfig = { ...DEFAULT_RAPOR_DESIGN, ...settings.raporDesignConfig };
       if (settings.authConfig && Array.isArray(settings.authConfig.users)) {
         authConfig = settings.authConfig;
         saveAuthConfig();
       }
-      if (Array.isArray(settings.teachersList) && settings.teachersList.length) {
+      const rTeachTs = Number(rMeta.teachers || 0);
+      const lTeachTs = Number(localMetaTs.teachers || 0);
+      if (Array.isArray(settings.teachersList) && (rTeachTs > lTeachTs || (rTeachTs === 0 && lTeachTs === 0 && settings.teachersList.length))) {
         teachersList = settings.teachersList;
+        localMetaTs.teachers = Math.max(lTeachTs, rTeachTs);
         localStorage.setItem(KEYS.TEACHERS, JSON.stringify(teachersList));
       }
+      const rTeachAttTs = Number(rMeta.teacherAttendance || 0);
+      const lTeachAttTs = Number(localMetaTs.teacherAttendance || 0);
       if (settings.teacherAttendance && typeof settings.teacherAttendance === 'object' && !Array.isArray(settings.teacherAttendance)) {
-        teacherAttendance = settings.teacherAttendance;
-        localStorage.setItem(KEYS.TEACHER_ATTENDANCE, JSON.stringify(teacherAttendance));
+        if (rTeachAttTs > lTeachAttTs || (rTeachAttTs === 0 && lTeachAttTs === 0)) {
+          teacherAttendance = settings.teacherAttendance;
+          localMetaTs.teacherAttendance = Math.max(lTeachAttTs, rTeachAttTs);
+          localStorage.setItem(KEYS.TEACHER_ATTENDANCE, JSON.stringify(teacherAttendance));
+        }
       }
+      try { localStorage.setItem('simadin_meta_ts_v1', JSON.stringify(localMetaTs)); } catch (e) {}
     }
 
     async function pushSettingsToGAS(silent = true) {
@@ -7613,6 +7681,7 @@ function initializeSimadinDrive() {
         return;
       }
       subjectsList.splice(idx, 1);
+      bumpMetaTs('subjects');
       saveAll(true);
       renderPengaturanView();
       lucide.createIcons();
@@ -7744,6 +7813,7 @@ function replaceStudentNfcCard(ck,id){const st=appData[ck]&&appData[ck].students
       const cleanStatus = String(status || '').toUpperCase();
       if (!['H', 'I', 'S', 'A'].includes(cleanStatus)) {
         delete teacherAttendance[teacherId][dateStr];
+      bumpMetaTs('teacherAttendance');
         if (Object.keys(teacherAttendance[teacherId]).length === 0) {
           delete teacherAttendance[teacherId];
         }
@@ -8162,6 +8232,8 @@ function replaceStudentNfcCard(ck,id){const st=appData[ck]&&appData[ck].students
     function deleteTeacherConfirmed(id) {
       teachersList = teachersList.filter(t => t.id !== id);
       delete teacherAttendance[id];
+      bumpMetaTs('teachers');
+      bumpMetaTs('teacherAttendance');
       saveAll(false);
       closeModal();
       renderGuruView();
