@@ -919,7 +919,7 @@ footer{background:var(--mdt-navy)!important}
       }
       return { ...DEFAULT_GAS_CONFIG, ...saved };
     })();
-    const DEFAULT_FIREBASE_CONFIG = { databaseUrl: '', enabled: true, connected: false, lastSyncTime: null };
+    const DEFAULT_FIREBASE_CONFIG = { databaseUrl: 'https://mdt-abdussalam-default-rtdb.asia-southeast1.firebasedatabase.app/', enabled: true, connected: false, lastSyncTime: null };
     let firebaseConfig = (() => {
       const saved = loadJSON(KEYS.FIREBASE, () => ({ ...DEFAULT_FIREBASE_CONFIG }));
       return { ...DEFAULT_FIREBASE_CONFIG, ...(saved || {}) };
