@@ -1067,16 +1067,169 @@ footer{background:var(--mdt-navy)!important}
 
     let cloudSyncTimer = null;
     let cloudSyncBusy = false;
+    let cloudSyncPending = false;
     let cloudSyncApplying = false;
+    let cloudPollTimer = null;
+
     function scheduleCloudSync() {
       if (cloudSyncApplying || !gasConfig.autoSync || !gasConfig.webAppUrl) return;
       clearTimeout(cloudSyncTimer);
-      cloudSyncTimer = setTimeout(() => syncAllDataToDrive(true), 1200);
+      cloudSyncTimer = setTimeout(() => {
+        cloudSyncTimer = null;
+        syncAllDataToDrive(true);
+      }, 1200);
+    }
+
+    function mergeRaporPeriodClient(oldP, incP, preferIncomingOnTie = true) {
+      const a = oldP || {};
+      const b = incP || {};
+      const aScores = a.scores || {};
+      const bScores = b.scores || {};
+      const aTs = a.scoresUpdatedAt || {};
+      const bTs = b.scoresUpdatedAt || {};
+      const mergedScores = {};
+      const mergedTs = {};
+      const allSubjects = new Set([
+        ...Object.keys(aScores),
+        ...Object.keys(bScores),
+        ...Object.keys(aTs),
+        ...Object.keys(bTs)
+      ]);
+      allSubjects.forEach(subj => {
+        const hasA = Object.prototype.hasOwnProperty.call(aScores, subj);
+        const hasB = Object.prototype.hasOwnProperty.call(bScores, subj);
+        const tA = Number(aTs[subj] || 0);
+        const tB = Number(bTs[subj] || 0);
+        if (tB > tA) {
+          if (hasB) mergedScores[subj] = bScores[subj];
+          mergedTs[subj] = tB;
+        } else if (tA > tB) {
+          if (hasA) mergedScores[subj] = aScores[subj];
+          mergedTs[subj] = tA;
+        } else if (preferIncomingOnTie) {
+          if (hasB) mergedScores[subj] = bScores[subj];
+          else if (hasA) mergedScores[subj] = aScores[subj];
+          if (tB || tA) mergedTs[subj] = Math.max(tA, tB);
+        } else {
+          if (hasA) mergedScores[subj] = aScores[subj];
+          else if (hasB) mergedScores[subj] = bScores[subj];
+          if (tA || tB) mergedTs[subj] = Math.max(tA, tB);
+        }
+      });
+      const uA = Number(a.updatedAt || 0);
+      const uB = Number(b.updatedAt || 0);
+      const useB = uB > uA || (uB === uA && preferIncomingOnTie);
+      const mergedPersonality = useB
+        ? Object.assign({}, a.personality || {}, b.personality || {})
+        : Object.assign({}, b.personality || {}, a.personality || {});
+      return {
+        scores: mergedScores,
+        scoresUpdatedAt: mergedTs,
+        personality: mergedPersonality,
+        note: useB ? (b.note !== undefined ? b.note : (a.note || '')) : (a.note !== undefined ? a.note : (b.note || '')),
+        decision: useB ? (b.decision || a.decision || 'NAIK') : (a.decision || b.decision || 'NAIK'),
+        updatedAt: Math.max(uA, uB)
+      };
+    }
+
+    function mergeDatabaseClient(localDb, cloudDb) {
+      const out = JSON.parse(JSON.stringify(localDb || {}));
+      Object.keys(cloudDb || {}).forEach(classKey => {
+        const inc = cloudDb[classKey] || {};
+        const prev = out[classKey] || {};
+        const byId = {};
+        (prev.students || []).forEach(s => { if (s && s.id) byId[String(s.id)] = s; });
+        (inc.students || []).forEach(s => {
+          if (!s || !s.id) return;
+          const old = byId[String(s.id)] || {};
+          const merged = Object.assign({}, old, s);
+          merged.attendance = Object.assign({}, old.attendance || {}, s.attendance || {});
+          merged.meta = Object.assign({}, old.meta || {}, s.meta || {});
+          const mergedRapor = {};
+          const allPeriods = new Set([...Object.keys(old.rapor || {}), ...Object.keys(s.rapor || {})]);
+          allPeriods.forEach(period => {
+            mergedRapor[period] = mergeRaporPeriodClient((old.rapor || {})[period], (s.rapor || {})[period], true);
+          });
+          merged.rapor = mergedRapor;
+          const exMap = {};
+          (old.examLogs || []).concat(s.examLogs || []).forEach(x => {
+            if (!x) return;
+            const k = [x.year, x.semester, x.examType, x.subject, x.date, x.id].map(String).join('|');
+            exMap[k] = x;
+          });
+          merged.examLogs = Object.keys(exMap).map(k => exMap[k]);
+          byId[String(s.id)] = merged;
+        });
+        out[classKey] = {
+          code: inc.code || prev.code || classKey,
+          title: inc.title || prev.title || classKey,
+          students: Object.keys(byId).map(id => byId[id]).sort((a, b) => Number(a.no || 0) - Number(b.no || 0))
+        };
+      });
+      return out;
+    }
+
+    function rebuildDatabaseFromPull(json) {
+      if (json && json.data && typeof json.data === 'object' && Object.keys(json.data).length > 0) {
+        return json.data;
+      }
+      if (!Array.isArray(json?.students) || json.students.length === 0) {
+        return null;
+      }
+      const rebuilt = {};
+      const map = {};
+      json.students.forEach(s => {
+        const prevCls = appData[s.classKey];
+        if (!rebuilt[s.classKey]) {
+          rebuilt[s.classKey] = {
+            code: prevCls?.code || (String(s.id || '').split('-')[1] || 'KLS'),
+            title: prevCls?.title || s.classKey,
+            students: []
+          };
+        }
+        const obj = { ...s, attendance: {}, meta: {}, examLogs: [], rapor: {} };
+        rebuilt[s.classKey].students.push(obj);
+        map[s.id] = obj;
+      });
+      (json.logs || []).forEach(l => {
+        if (map[l.id]) {
+          map[l.id].attendance[l.date] = l.status;
+          map[l.id].meta[l.date] = { method: l.method, time: l.time };
+        }
+      });
+      (json.examLogs || []).forEach(ex => {
+        if (map[ex.id]) map[ex.id].examLogs.push(ex);
+      });
+      (json.rapors || []).forEach(r => {
+        if (map[r.id]) {
+          map[r.id].rapor[r.period] = {
+            scores: r.scores || {},
+            scoresUpdatedAt: r.scoresUpdatedAt || {},
+            personality: r.personality || {},
+            note: r.note || '',
+            decision: r.decision || 'NAIK',
+            updatedAt: Number(r.updatedAt || 0)
+          };
+        }
+      });
+      Object.values(rebuilt).forEach(c => c.students.sort((a, b) => Number(a.no || 0) - Number(b.no || 0)));
+      return rebuilt;
+    }
+
+    function isUserActivelyEditingInput() {
+      const el = document.activeElement;
+      if (!el) return false;
+      const tag = (el.tagName || '').toLowerCase();
+      return tag === 'input' || tag === 'textarea' || tag === 'select';
     }
 
     async function syncAllDataToDrive(silent = false) {
       const url = (gasConfig.webAppUrl || '').trim();
-      if (!url || !navigator.onLine || cloudSyncBusy) return;
+      if (!url || !navigator.onLine) return;
+      if (cloudSyncBusy) {
+        cloudSyncPending = true;
+        return;
+      }
       cloudSyncBusy = true;
       try {
         const response = await fetch(url, {method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
@@ -1085,6 +1238,7 @@ footer{background:var(--mdt-navy)!important}
         const result = await response.json();
         if (result.status !== 'ok') throw new Error(result.message || 'Sinkronisasi ditolak server.');
         gasConfig.connected = true;
+        if (typeof result.revision !== 'undefined') gasConfig.lastRevision = Number(result.revision || 0);
         gasConfig.lastSyncTime = new Date().toLocaleString('id-ID');
         localStorage.setItem(KEYS.GAS,JSON.stringify(gasConfig));
         updateCloudBadge();
@@ -1093,37 +1247,85 @@ footer{background:var(--mdt-navy)!important}
         gasConfig.connected = false;
         updateCloudBadge();
         if (!silent) showToast('Belum tersinkron: '+err.message+'. Data lokal tetap aman dan akan dicoba lagi saat online.','warning');
-      } finally { cloudSyncBusy = false; }
+      } finally {
+        cloudSyncBusy = false;
+        if (cloudSyncPending && navigator.onLine && gasConfig.autoSync && gasConfig.webAppUrl) {
+          cloudSyncPending = false;
+          scheduleCloudSync();
+        }
+      }
     }
 
-    async function pullAllDataFromDrive() {
-      const url=(gasConfig.webAppUrl||'').trim();
-      if(!url||!gasConfig.autoSync||!navigator.onLine)return;
+    async function pullAllDataFromDrive(options = {}) {
+      const silent = Boolean(options.silent);
+      const url = (gasConfig.webAppUrl || '').trim();
+      if (!url || !gasConfig.autoSync || !navigator.onLine) return;
+      if (cloudSyncBusy) return;
+      cloudSyncBusy = true;
       try {
-        const response=await fetch(url+'?action=pull');
-        if(!response.ok)throw new Error('HTTP '+response.status);
-        const result=await response.json();
-        if(result.status!=='ok')throw new Error(result.message||'Gagal mengambil database Drive.');
-        const localCount=Object.values(appData||{}).reduce((n,c)=>n+((c.students||[]).length),0);
-        const cloudCount=Object.values(result.data||{}).reduce((n,c)=>n+((c.students||[]).length),0);
-        cloudSyncApplying=true;
-        if(localCount===0&&cloudCount>0){
-          appData=result.data;
+        const response = await fetch(url + '?action=pull');
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const result = await response.json();
+        if (result.status !== 'ok') throw new Error(result.message || 'Gagal mengambil database Drive.');
+        const pulled = rebuildDatabaseFromPull(result);
+        const localCount = Object.values(appData || {}).reduce((n, c) => n + ((c.students || []).length), 0);
+        const cloudCount = pulled ? Object.values(pulled).reduce((n, c) => n + ((c.students || []).length), 0) : 0;
+        cloudSyncApplying = true;
+        if (cloudCount > 0) {
+          appData = localCount === 0 ? pulled : mergeDatabaseClient(appData, pulled);
           ensurePutriClasses(appData);
-          saveAll(false);
-        } else if(localCount>0) {
+          localStorage.setItem(KEYS.DB, JSON.stringify(appData));
+        } else if (localCount > 0 && !silent) {
+          cloudSyncApplying = false;
+          cloudSyncBusy = false;
           await syncAllDataToDrive(true);
+          cloudSyncBusy = true;
         }
-        if(result.settings) applyPulledSettings(result.settings);
-        gasConfig.connected=true;
-        gasConfig.lastSyncTime=new Date().toLocaleString('id-ID');
-        localStorage.setItem(KEYS.GAS,JSON.stringify(gasConfig));
+        if (result.settings) applyPulledSettings(result.settings);
+        if (typeof result.revision !== 'undefined') gasConfig.lastRevision = Number(result.revision || 0);
+        gasConfig.connected = true;
+        gasConfig.lastSyncTime = new Date().toLocaleString('id-ID');
+        localStorage.setItem(KEYS.GAS, JSON.stringify(gasConfig));
         updateCloudBadge();
-        renderCurrentTab();
-      } catch(err) {
-        gasConfig.connected=false; updateCloudBadge();
-        console.warn('SIMADIN cloud pull:',err);
-      } finally { cloudSyncApplying=false; }
+        if (!silent || !isUserActivelyEditingInput()) {
+          renderCurrentTab();
+        }
+      } catch (err) {
+        gasConfig.connected = false;
+        updateCloudBadge();
+        console.warn('SIMADIN cloud pull:', err);
+      } finally {
+        cloudSyncApplying = false;
+        cloudSyncBusy = false;
+        if (cloudSyncPending && navigator.onLine && gasConfig.autoSync && gasConfig.webAppUrl) {
+          cloudSyncPending = false;
+          scheduleCloudSync();
+        }
+      }
+    }
+
+    async function checkCloudRevisionAndPull() {
+      const url = (gasConfig.webAppUrl || '').trim();
+      if (!url || !gasConfig.autoSync || !navigator.onLine) return;
+      if (cloudSyncBusy || cloudSyncApplying || cloudSyncTimer || cloudSyncPending) return;
+      try {
+        const res = await fetch(url + '?action=ping');
+        if (!res.ok) return;
+        const ping = await res.json();
+        if (ping.status !== 'ok') return;
+        const cloudRev = Number(ping.revision || 0);
+        const localRev = Number(gasConfig.lastRevision || 0);
+        if (cloudRev > localRev || (!localRev && cloudRev > 0)) {
+          await pullAllDataFromDrive({ silent: true });
+        }
+      } catch (err) {
+        console.warn('SIMADIN ping check:', err);
+      }
+    }
+
+    function startCloudAutoPolling() {
+      if (cloudPollTimer) clearInterval(cloudPollTimer);
+      cloudPollTimer = setInterval(checkCloudRevisionAndPull, 12000);
     }
 
     function saveAll(notify = false) {
@@ -4435,6 +4637,8 @@ function printBatchCards(){
       const st = appData[state.nilaiClass].students.find(s => s.id === studentId);
       if (!st) return;
       const rep = ensureStudentRapor(st);
+      if (!rep.scoresUpdatedAt || typeof rep.scoresUpdatedAt !== 'object') rep.scoresUpdatedAt = {};
+      const now = Date.now();
       if (rawVal === '' || rawVal === null) {
         delete rep.scores[subjectId];
       } else {
@@ -4443,6 +4647,8 @@ function printBatchCards(){
         if (num > 100) num = 100;
         rep.scores[subjectId] = num;
       }
+      rep.scoresUpdatedAt[subjectId] = now;
+      rep.updatedAt = now;
       saveAll();
       // Re-render to update live ranking across class
       renderNilaiView();
@@ -4524,6 +4730,7 @@ function printBatchCards(){
       };
       rep.note = document.getElementById('rep-note').value.trim();
       rep.decision = document.getElementById('rep-decision').value;
+      rep.updatedAt = Date.now();
       saveAll(true);
       closeModal();
     }
@@ -5221,6 +5428,57 @@ function pruneBackups_(folder) {
   files.slice(SIMADIN_CFG.BACKUP_LIMIT).forEach(f => f.setTrashed(true));
 }
 
+function mergeRaporMap_(oldRapor, incRapor) {
+  const out = {};
+  const periods = {};
+  Object.keys(oldRapor || {}).forEach(k => periods[k] = true);
+  Object.keys(incRapor || {}).forEach(k => periods[k] = true);
+  Object.keys(periods).forEach(period => {
+    const a = (oldRapor && oldRapor[period]) || {};
+    const b = (incRapor && incRapor[period]) || {};
+    const aScores = a.scores || {};
+    const bScores = b.scores || {};
+    const aTs = a.scoresUpdatedAt || {};
+    const bTs = b.scoresUpdatedAt || {};
+    const subjects = {};
+    Object.keys(aScores).forEach(k => subjects[k] = true);
+    Object.keys(bScores).forEach(k => subjects[k] = true);
+    Object.keys(aTs).forEach(k => subjects[k] = true);
+    Object.keys(bTs).forEach(k => subjects[k] = true);
+    const mergedScores = {};
+    const mergedTs = {};
+    Object.keys(subjects).forEach(subj => {
+      const hasA = Object.prototype.hasOwnProperty.call(aScores, subj);
+      const hasB = Object.prototype.hasOwnProperty.call(bScores, subj);
+      const tA = Number(aTs[subj] || 0);
+      const tB = Number(bTs[subj] || 0);
+      if (tB > tA) {
+        if (hasB) mergedScores[subj] = bScores[subj];
+        mergedTs[subj] = tB;
+      } else if (tA > tB) {
+        if (hasA) mergedScores[subj] = aScores[subj];
+        mergedTs[subj] = tA;
+      } else {
+        if (hasB) mergedScores[subj] = bScores[subj];
+        else if (hasA) mergedScores[subj] = aScores[subj];
+        if (tA || tB) mergedTs[subj] = Math.max(tA, tB);
+      }
+    });
+    const uA = Number(a.updatedAt || 0);
+    const uB = Number(b.updatedAt || 0);
+    const useB = uB >= uA;
+    out[period] = {
+      scores: mergedScores,
+      scoresUpdatedAt: mergedTs,
+      personality: useB ? Object.assign({}, a.personality || {}, b.personality || {}) : Object.assign({}, b.personality || {}, a.personality || {}),
+      note: useB ? (b.note !== undefined ? b.note : (a.note || '')) : (a.note !== undefined ? a.note : (b.note || '')),
+      decision: useB ? (b.decision || a.decision || 'NAIK') : (a.decision || b.decision || 'NAIK'),
+      updatedAt: Math.max(uA, uB)
+    };
+  });
+  return out;
+}
+
 function mergeDatabase_(current, incoming) {
   const out = JSON.parse(JSON.stringify(current || {}));
   Object.keys(incoming || {}).forEach(classKey => {
@@ -5234,7 +5492,7 @@ function mergeDatabase_(current, incoming) {
       const merged = Object.assign({}, old, s);
       merged.attendance = Object.assign({}, old.attendance || {}, s.attendance || {});
       merged.meta = Object.assign({}, old.meta || {}, s.meta || {});
-      merged.rapor = Object.assign({}, old.rapor || {}, s.rapor || {});
+      merged.rapor = mergeRaporMap_(old.rapor || {}, s.rapor || {});
       merged.examLogs = mergeExamLogs_(old.examLogs || [], s.examLogs || []);
       byId[String(s.id)] = merged;
     });
@@ -5270,7 +5528,7 @@ function buildPullResponse_(db) {
       (st.examLogs || []).forEach(ex => examLogs.push(Object.assign({}, ex, {id:String(st.id), name:st.name, classKey:classKey})));
       Object.keys(st.rapor || {}).forEach(period => {
         const rp=st.rapor[period] || {};
-        rapors.push({period:period,id:String(st.id),scores:rp.scores || {},personality:rp.personality || {},note:rp.note || '',decision:rp.decision || 'NAIK'});
+        rapors.push({period:period,id:String(st.id),scores:rp.scores || {},scoresUpdatedAt:rp.scoresUpdatedAt || {},personality:rp.personality || {},note:rp.note || '',decision:rp.decision || 'NAIK',updatedAt:Number(rp.updatedAt || 0)});
       });
     });
   });
@@ -5414,41 +5672,23 @@ function initializeSimadinDrive() {
           showToast('Data santri di Google Drive masih kosong.', 'warning');
           return;
         }
-        const rebuilt = {};
-        const map = {};
-        json.students.forEach(s => {
-          const prevCls = appData[s.classKey];
-          if (!rebuilt[s.classKey]) {
-            rebuilt[s.classKey] = {
-              code: prevCls?.code || s.id.split('-')[1] || 'KLS',
-              title: prevCls?.title || s.classKey,
-              students: []
-            };
-          }
-          const obj = { ...s, attendance: {}, meta: {}, examLogs: [], rapor: {} };
-          rebuilt[s.classKey].students.push(obj);
-          map[s.id] = obj;
-        });
-        (json.logs || []).forEach(l => {
-          if (map[l.id]) {
-            map[l.id].attendance[l.date] = l.status;
-            map[l.id].meta[l.date] = { method: l.method, time: l.time };
-          }
-        });
-        (json.examLogs || []).forEach(ex => {
-          if (map[ex.id]) map[ex.id].examLogs.push(ex);
-        });
-        (json.rapors || []).forEach(r => {
-          if (map[r.id]) {
-            map[r.id].rapor[r.period] = { scores: r.scores, personality: r.personality, note: r.note, decision: r.decision };
-          }
-        });
-        Object.values(rebuilt).forEach(c => c.students.sort((a, b) => a.no - b.no));
-        appData = rebuilt;
-        if (json.settings) applyPulledSettings(json.settings);
-        gasConfig.connected = true;
-        gasConfig.lastSyncTime = new Date().toLocaleString('id-ID');
-        saveAll(true);
+        const rebuilt = rebuildDatabaseFromPull(json);
+        if (!rebuilt) {
+          showToast('Data santri di Google Drive masih kosong.', 'warning');
+          return;
+        }
+        cloudSyncApplying = true;
+        try {
+          appData = rebuilt;
+          ensurePutriClasses(appData);
+          if (json.settings) applyPulledSettings(json.settings);
+          if (typeof json.revision !== 'undefined') gasConfig.lastRevision = Number(json.revision || 0);
+          gasConfig.connected = true;
+          gasConfig.lastSyncTime = new Date().toLocaleString('id-ID');
+          saveAll(true);
+        } finally {
+          cloudSyncApplying = false;
+        }
         updateUserMenuUI();
         renderCurrentTab();
         showToast(`Berhasil menarik ${json.students.length} data santri dari Google Drive!`, 'success');
@@ -7860,6 +8100,15 @@ function replaceStudentNfcCard(ck,id){const st=appData[ck]&&appData[ck].students
       pullSettingsOnStartup();
       pullAllDataFromDrive();
       flushOfflineQueue();
+      startCloudAutoPolling();
+      window.addEventListener('focus', () => { checkCloudRevisionAndPull(); });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) checkCloudRevisionAndPull();
+      });
+      window.addEventListener('online', () => {
+        if (cloudSyncPending || cloudSyncTimer) syncAllDataToDrive(true);
+        else checkCloudRevisionAndPull();
+      });
     });
   </script>
 
