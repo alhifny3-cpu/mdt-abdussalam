@@ -919,9 +919,13 @@ footer{background:var(--mdt-navy)!important}
       }
       return { ...DEFAULT_GAS_CONFIG, ...saved };
     })();
-    const DEFAULT_FIREBASE_CONFIG = { databaseUrl: 'https://mdt-abdussalam-default-rtdb.asia-southeast1.firebasedatabase.app/', enabled: true, connected: false, lastSyncTime: null };
+    const DEFAULT_FIREBASE_CONFIG = { databaseUrl: 'https://mdt-abdussalam-default-rtdb.asia-southeast1.firebasedatabase.app', enabled: true, connected: false, lastSyncTime: null };
     let firebaseConfig = (() => {
       const saved = loadJSON(KEYS.FIREBASE, () => ({ ...DEFAULT_FIREBASE_CONFIG }));
+      if (!saved.databaseUrl && DEFAULT_FIREBASE_CONFIG.databaseUrl) {
+        saved.databaseUrl = DEFAULT_FIREBASE_CONFIG.databaseUrl;
+        saved.enabled = DEFAULT_FIREBASE_CONFIG.enabled;
+      }
       return { ...DEFAULT_FIREBASE_CONFIG, ...(saved || {}) };
     })();
     let fbDb = null;
@@ -7447,6 +7451,12 @@ function initializeSimadinDrive() {
         stopQrCameraStream();
       }
       state.activeTab = tabName;
+      try {
+        localStorage.setItem('simadin_last_tab_v1', tabName);
+        if (window.location.hash !== '#' + tabName) {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search + '#' + tabName);
+        }
+      } catch (e) {}
       const tabs = ['dashboard', 'scanner', 'absensi', 'santri', 'guru', 'absensi-guru', 'nilai', 'rapor', 'cloud', 'pengaturan'];
       tabs.forEach(t => {
         const btn = document.getElementById(`tab-${t}`);
@@ -8544,7 +8554,11 @@ function replaceStudentNfcCard(ck,id){const st=appData[ck]&&appData[ck].students
       updateHeaderBrand();
       updateCloudBadge();
       initAuthOnLoad();
-      switchTab('dashboard');
+      const validTabs = ['dashboard', 'scanner', 'absensi', 'santri', 'guru', 'absensi-guru', 'nilai', 'rapor', 'cloud', 'pengaturan'];
+      const hashTab = (window.location.hash || '').replace(/^#/, '');
+      const savedTab = (() => { try { return localStorage.getItem('simadin_last_tab_v1') || ''; } catch (e) { return ''; } })();
+      const initialTab = validTabs.includes(hashTab) ? hashTab : (validTabs.includes(savedTab) ? savedTab : 'dashboard');
+      switchTab(initialTab);
       pullSettingsOnStartup();
       pullAllDataFromDrive();
       flushOfflineQueue();
