@@ -1221,14 +1221,31 @@ footer{background:var(--mdt-navy)!important}
           merged.attendance = mergedAtt;
           merged.attendanceUpdatedAt = mergedAttTs;
           merged.meta = mergedMeta;
+          const hasIncPhoto = Object.prototype.hasOwnProperty.call(s, 'photoDataUrl');
           const oldPhotoTs = Number(old.photoUpdatedAt || 0);
           const incPhotoTs = Number(s.photoUpdatedAt || 0);
-          if (oldPhotoTs > incPhotoTs) {
+          if (!hasIncPhoto) {
+            if (Object.prototype.hasOwnProperty.call(old, 'photoDataUrl')) {
+              merged.photoDataUrl = old.photoDataUrl;
+            }
+            merged.photoUpdatedAt = Math.max(oldPhotoTs, incPhotoTs);
+          } else if (oldPhotoTs > incPhotoTs) {
             merged.photoDataUrl = old.photoDataUrl || '';
             merged.photoUpdatedAt = oldPhotoTs;
           } else if (incPhotoTs > oldPhotoTs) {
             merged.photoDataUrl = s.photoDataUrl || '';
             merged.photoUpdatedAt = incPhotoTs;
+          }
+          const oldExamTs = Number(old.examUpdatedAt || 0);
+          const incExamTs = Number(s.examUpdatedAt || 0);
+          if (oldExamTs > incExamTs) {
+            merged.examRoom = old.examRoom || '';
+            merged.examSeat = old.examSeat || '';
+            merged.examUpdatedAt = oldExamTs;
+          } else if (incExamTs > oldExamTs) {
+            merged.examRoom = s.examRoom || '';
+            merged.examSeat = s.examSeat || '';
+            merged.examUpdatedAt = incExamTs;
           }
           const mergedRapor = {};
           const allPeriods = new Set([...Object.keys(old.rapor || {}), ...Object.keys(s.rapor || {})]);
@@ -1421,7 +1438,12 @@ footer{background:var(--mdt-navy)!important}
 
     function saveAll(notify = false) {
       try {
-        localStorage.setItem(KEYS.DB, JSON.stringify(appData));
+        try {
+          localStorage.setItem(KEYS.DB, JSON.stringify(appData));
+        } catch (quotaErr) {
+          localStorage.setItem(KEYS.DB, JSON.stringify(stripPhotosFromAppData(appData)));
+          console.warn('SIMADIN localStorage penuh, foto disimpan di memori & Firebase saja.');
+        }
         localStorage.setItem(KEYS.SCHOOL, JSON.stringify(schoolConfig));
         localStorage.setItem(KEYS.SUBJECTS, JSON.stringify(subjectsList));
         localStorage.setItem(KEYS.GAS, JSON.stringify(gasConfig));
@@ -1526,6 +1548,7 @@ footer{background:var(--mdt-navy)!important}
           fbDb.ref('simadin/scores').off();
           fbDb.ref('simadin/raporMeta').off();
           fbDb.ref('simadin/fullState').off();
+          fbDb.ref('simadin/photos').off();
         } catch (e) {}
       }
       fbListenersAttached = false;
@@ -1744,6 +1767,28 @@ footer{background:var(--mdt-navy)!important}
           console.warn('SIMADIN Firebase fullState listen error:', err);
         });
 
+        fbDb.ref('simadin/photos').on('value', snap => {
+          const val = snap.val();
+          if (!val) return;
+          const changed = applyFirebasePhotosSnapshot(val);
+          if (changed) {
+            firebaseConfig.lastSyncTime = new Date().toLocaleTimeString('id-ID');
+            try { localStorage.setItem(KEYS.DB, JSON.stringify(appData)); } catch (e) {
+              try { localStorage.setItem(KEYS.DB, JSON.stringify(stripPhotosFromAppData(appData))); } catch (e2) {}
+            }
+            localStorage.setItem(KEYS.FIREBASE, JSON.stringify(firebaseConfig));
+            if (!isUserActivelyEditingInput()) {
+              deferredCloudRender = false;
+              renderCurrentTab();
+              if (typeof lucide !== 'undefined') lucide.createIcons();
+            } else {
+              deferredCloudRender = true;
+            }
+          }
+        }, err => {
+          console.warn('SIMADIN Firebase photos listen error:', err);
+        });
+
         return true;
       } catch (err) {
         console.warn('SIMADIN Firebase init error:', err);
@@ -1751,6 +1796,71 @@ footer{background:var(--mdt-navy)!important}
         updateCloudBadge();
         return false;
       }
+    }
+
+    function stripPhotosFromAppData(dbObj) {
+      const out = {};
+      Object.keys(dbObj || {}).forEach(ck => {
+        const cls = dbObj[ck] || {};
+        out[ck] = {
+          code: cls.code,
+          title: cls.title,
+          deletedStudents: cls.deletedStudents || {},
+          students: (cls.students || []).map(st => {
+            const copy = Object.assign({}, st);
+            delete copy.photoDataUrl;
+            return copy;
+          })
+        };
+      });
+      return out;
+    }
+
+    function applyFirebasePhotosSnapshot(tree) {
+      if (!tree || typeof tree !== 'object') return false;
+      let changed = false;
+      Object.keys(tree).forEach(encClass => {
+        const classKey = fbDecodeKey(encClass);
+        const clsObj = appData[classKey];
+        if (!clsObj || !Array.isArray(clsObj.students)) return;
+        const classNode = tree[encClass] || {};
+        Object.keys(classNode).forEach(encId => {
+          const stId = fbDecodeKey(encId);
+          const entry = classNode[encId];
+          if (!entry || typeof entry !== 'object') return;
+          const st = clsObj.students.find(s => String(s.id) === String(stId));
+          if (!st) return;
+          const fbTs = Number(entry.updatedAt || 0);
+          const localTs = Number(st.photoUpdatedAt || 0);
+          if (fbTs > localTs) {
+            const nextVal = entry.deleted ? '' : (entry.dataUrl || '');
+            if ((st.photoDataUrl || '') !== nextVal) {
+              st.photoDataUrl = nextVal;
+              changed = true;
+            }
+            st.photoUpdatedAt = fbTs;
+          }
+        });
+      });
+      return changed;
+    }
+
+    function pushSinglePhotoToFirebase(classKey, studentId, dataUrl, updatedAt) {
+      if (!fbDb || !firebaseConfig.enabled) return;
+      try {
+        const path = `simadin/photos/${fbEncodeKey(classKey)}/${fbEncodeKey(studentId)}`;
+        const isDeleted = !dataUrl;
+        fbDb.ref(path).set({
+          dataUrl: isDeleted ? '' : String(dataUrl),
+          deleted: isDeleted,
+          updatedAt: Number(updatedAt || Date.now())
+        }).then(() => {
+          firebaseConfig.lastSyncTime = new Date().toLocaleTimeString('id-ID');
+          localStorage.setItem(KEYS.FIREBASE, JSON.stringify(firebaseConfig));
+        }).catch(err => {
+          console.warn('SIMADIN Firebase write photo error:', err);
+        });
+      } catch (e) {}
     }
 
     function pushSingleScoreToFirebase(classKey, studentId, periodKey, subjectId, scoreVal, updatedAt) {
@@ -1801,7 +1911,7 @@ footer{background:var(--mdt-navy)!important}
         const now = Date.now();
         fbLastFullTs = now;
         const snapshot = {
-          appData: appData || {},
+          appData: stripPhotosFromAppData(appData || {}),
           settings: collectAppSettingsPayload()
         };
         await fbDb.ref('simadin/fullState').set({
@@ -1891,8 +2001,25 @@ footer{background:var(--mdt-navy)!important}
             });
           });
         });
+        const photosPayload = {};
+        Object.keys(appData || {}).forEach(classKey => {
+          const encClass = fbEncodeKey(classKey);
+          (appData[classKey].students || []).forEach(st => {
+            if (st.photoDataUrl || Number(st.photoUpdatedAt || 0) > 0) {
+              if (!photosPayload[encClass]) photosPayload[encClass] = {};
+              photosPayload[encClass][fbEncodeKey(st.id)] = {
+                dataUrl: st.photoDataUrl || '',
+                deleted: !st.photoDataUrl,
+                updatedAt: Number(st.photoUpdatedAt || now)
+              };
+            }
+          });
+        });
         await fbDb.ref('simadin/scores').update(scoresPayload);
         await fbDb.ref('simadin/raporMeta').update(metaPayload);
+        if (Object.keys(photosPayload).length > 0) {
+          await fbDb.ref('simadin/photos').update(photosPayload);
+        }
         await pushFullStateToFirebase(true);
         firebaseConfig.lastSyncTime = new Date().toLocaleTimeString('id-ID');
         localStorage.setItem(KEYS.FIREBASE, JSON.stringify(firebaseConfig));
@@ -1911,10 +2038,11 @@ footer{background:var(--mdt-navy)!important}
       }
       showToast('Menarik nilai dari Firebase...', 'warning');
       try {
-        const [fSnap, sSnap, mSnap] = await Promise.all([
+        const [fSnap, sSnap, mSnap, pSnap] = await Promise.all([
           fbDb.ref('simadin/fullState').once('value'),
           fbDb.ref('simadin/scores').once('value'),
-          fbDb.ref('simadin/raporMeta').once('value')
+          fbDb.ref('simadin/raporMeta').once('value'),
+          fbDb.ref('simadin/photos').once('value')
         ]);
         let changed = false;
         const fEntry = fSnap.val();
@@ -1947,14 +2075,17 @@ footer{background:var(--mdt-navy)!important}
         }
         const c1 = applyFirebaseScoresSnapshot(sSnap.val());
         const c2 = applyFirebaseMetaSnapshot(mSnap.val());
-        if (changed || c1 || c2) {
-          localStorage.setItem(KEYS.DB, JSON.stringify(appData));
+        const c3 = applyFirebasePhotosSnapshot(pSnap.val());
+        if (changed || c1 || c2 || c3) {
+          try { localStorage.setItem(KEYS.DB, JSON.stringify(appData)); } catch (e) {
+            try { localStorage.setItem(KEYS.DB, JSON.stringify(stripPhotosFromAppData(appData))); } catch (e2) {}
+          }
         }
         firebaseConfig.lastSyncTime = new Date().toLocaleTimeString('id-ID');
         localStorage.setItem(KEYS.FIREBASE, JSON.stringify(firebaseConfig));
         renderCurrentTab();
         if (typeof lucide !== 'undefined') lucide.createIcons();
-        showToast(changed || c1 || c2 ? 'Semua data terbaru dari Firebase berhasil diterapkan!' : 'Data sudah sama dengan Firebase.', 'success');
+        showToast(changed || c1 || c2 || c3 ? 'Semua data terbaru dari Firebase berhasil diterapkan!' : 'Data sudah sama dengan Firebase.', 'success');
       } catch (e) {
         showToast('Gagal tarik dari Firebase: ' + (e.message || e), 'error');
       }
@@ -4014,8 +4145,9 @@ footer{background:var(--mdt-navy)!important}
       Object.keys(appData).forEach(clsKey => {
         if (clsKey === 'ALUMNI') {
           appData[clsKey].students.forEach(st => {
-            delete st.examRoom;
-            delete st.examSeat;
+            st.examRoom = '';
+            st.examSeat = '';
+            st.examUpdatedAt = Date.now();
           });
           return;
         }
@@ -4025,8 +4157,9 @@ footer{background:var(--mdt-navy)!important}
             activeList.push({ st, clsKey });
             totalActive++;
           } else {
-            delete st.examRoom;
-            delete st.examSeat;
+            st.examRoom = '';
+            st.examSeat = '';
+            st.examUpdatedAt = Date.now();
           }
         });
         if (activeList.length > 0) {
@@ -4091,6 +4224,7 @@ footer{background:var(--mdt-navy)!important}
         seated.forEach((entry, sIdx) => {
           const seatNum = String(sIdx + 1).padStart(2, '0');
           entry.st.examRoom = rm.name;
+          entry.st.examUpdatedAt = Date.now();
           entry.st.examSeat = `R${rIdx + 1}-${seatNum}`;
         });
       });
@@ -4526,8 +4660,14 @@ footer{background:var(--mdt-navy)!important}
       }
       const normHeaders = (headers || []).map(h => String(h || '').trim().toUpperCase().replace(/\s+/g, '_'));
       const kelasColIdx = normHeaders.findIndex(h => ['KELAS', 'CLASS', 'ROMBEL', 'NAMA_KELAS'].includes(h));
+      const dateCols = [];
+      (headers || []).forEach((h, idx) => {
+        const ds = String(h || '').trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(ds)) dateCols.push({ idx, date: ds });
+      });
 
-      let updated = 0, added = 0, skipped = 0;
+      let updated = 0, added = 0, skipped = 0, attImported = 0;
+      const nowImportTs = Date.now();
       const touchedClasses = new Set();
       const idMap = {};
       const nisMap = {};
@@ -4558,7 +4698,14 @@ footer{background:var(--mdt-navy)!important}
           if (rawTglMasuk) st.tglMasuk = rawTglMasuk;
           if (rawAlamat) st.alamat = rawAlamat;
           if (rawStatus) st.status = rawStatus;
-          st.updatedAt = Date.now();
+          st.updatedAt = nowImportTs;
+          dateCols.forEach(dc => {
+            const av = String(cols[dc.idx] || '').trim().toUpperCase();
+            if (['H', 'I', 'S', 'A'].includes(av)) {
+              setAttendanceRecordWithTs(st, dc.date, av, nowImportTs);
+              attImported++;
+            }
+          });
           updated++;
         } else if (rawName) {
           const targetKey = resolveImportTargetClassKey(rawKelas, rawId);
@@ -4585,6 +4732,13 @@ footer{background:var(--mdt-navy)!important}
             rapor: {},
             updatedAt: Date.now()
           };
+          dateCols.forEach(dc => {
+            const av = String(cols[dc.idx] || '').trim().toUpperCase();
+            if (['H', 'I', 'S', 'A'].includes(av)) {
+              setAttendanceRecordWithTs(newObj, dc.date, av, nowImportTs);
+              attImported++;
+            }
+          });
           targetClass.students.push(newObj);
           idMap[newId.toUpperCase()] = newObj;
           if (rawNis) nisMap[rawNis.toUpperCase()] = newObj;
@@ -4604,7 +4758,8 @@ footer{background:var(--mdt-navy)!important}
       renderSantriView();
       lucide.createIcons();
       const kelasInfo = touchedClasses.size ? ` ke ${touchedClasses.size} kelas` : '';
-      showToast(`Impor selesai: ${updated} diperbarui, ${added} baru ditambahkan${kelasInfo}${skipped ? `, ${skipped} dilewati` : ''}. Absensi lama tetap aman!`, 'success');
+      const attInfo = attImported ? `, ${attImported} entri absen diimpor` : '';
+      showToast(`Impor selesai: ${updated} diperbarui, ${added} baru ditambahkan${kelasInfo}${attInfo}${skipped ? `, ${skipped} dilewati` : ''}. Absensi lama tetap aman!`, 'success');
     }
 
     async function handleCsvBiodataUpload(e) {
@@ -4770,8 +4925,9 @@ footer{background:var(--mdt-navy)!important}
             sy = (img.height - sh) / 2;
           }
           ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
-          targetSt.photoDataUrl = canvas.toDataURL('image/jpeg', 0.78);
+          targetSt.photoDataUrl = canvas.toDataURL('image/jpeg', 0.65);
           targetSt.photoUpdatedAt = Date.now();
+          pushSinglePhotoToFirebase(state.santriClass, targetSt.id, targetSt.photoDataUrl, targetSt.photoUpdatedAt);
           saveAll(true);
           if (refreshMode === 'MODAL') openEditSantriBioModal(studentId);
           else if (refreshMode === 'CARD') renderBatchCardsGrid(activeCardPrintType);
@@ -4787,6 +4943,7 @@ footer{background:var(--mdt-navy)!important}
       if (!st) return;
       st.photoDataUrl = '';
       st.photoUpdatedAt = Date.now();
+      pushSinglePhotoToFirebase(state.santriClass, st.id, '', st.photoUpdatedAt);
       saveAll(true);
       openEditSantriBioModal(studentId);
     }
@@ -6284,14 +6441,31 @@ function mergeDatabase_(current, incoming) {
       merged.attendance = mergedAtt;
       merged.attendanceUpdatedAt = mergedAttTs;
       merged.meta = mergedMeta;
+      const hasIncPhoto = Object.prototype.hasOwnProperty.call(s, 'photoDataUrl');
       const oldPhotoTs = Number(old.photoUpdatedAt || 0);
       const incPhotoTs = Number(s.photoUpdatedAt || 0);
-      if (oldPhotoTs > incPhotoTs) {
+      if (!hasIncPhoto) {
+        if (Object.prototype.hasOwnProperty.call(old, 'photoDataUrl')) {
+          merged.photoDataUrl = old.photoDataUrl;
+        }
+        merged.photoUpdatedAt = Math.max(oldPhotoTs, incPhotoTs);
+      } else if (oldPhotoTs > incPhotoTs) {
         merged.photoDataUrl = old.photoDataUrl || '';
         merged.photoUpdatedAt = oldPhotoTs;
       } else if (incPhotoTs > oldPhotoTs) {
         merged.photoDataUrl = s.photoDataUrl || '';
         merged.photoUpdatedAt = incPhotoTs;
+      }
+      const oldExamTs = Number(old.examUpdatedAt || 0);
+      const incExamTs = Number(s.examUpdatedAt || 0);
+      if (oldExamTs > incExamTs) {
+        merged.examRoom = old.examRoom || '';
+        merged.examSeat = old.examSeat || '';
+        merged.examUpdatedAt = oldExamTs;
+      } else if (incExamTs > oldExamTs) {
+        merged.examRoom = s.examRoom || '';
+        merged.examSeat = s.examSeat || '';
+        merged.examUpdatedAt = incExamTs;
       }
       merged.rapor = mergeRaporMap_(old.rapor || {}, s.rapor || {});
       merged.examLogs = mergeExamLogs_(old.examLogs || [], s.examLogs || []);
@@ -6665,27 +6839,84 @@ function initializeSimadinDrive() {
     }
 
     function importFullBackupJSON(e) {
-      const file = e.target.files[0];
+      const input = e.target;
+      const file = input.files && input.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = (ev) => {
+      reader.onload = async (ev) => {
         try {
-          const parsed = JSON.parse(ev.target.result);
-          if (!parsed.appData) throw new Error('Format JSON tidak valid.');
-          appData = parsed.appData;
+          const raw = String(ev.target.result || '').replace(/^\uFEFF/, '');
+          const parsed = JSON.parse(raw);
+          const restoredAppData = (parsed && parsed.appData && typeof parsed.appData === 'object')
+            ? parsed.appData
+            : ((parsed && parsed.data && typeof parsed.data === 'object') ? parsed.data : null);
+          if (!restoredAppData || Object.keys(restoredAppData).length === 0) {
+            throw new Error('Format JSON tidak valid (tidak ditemukan data appData maupun data Drive).');
+          }
+          appData = restoredAppData;
           ensurePutriClasses(appData);
+          if (parsed.settings && typeof parsed.settings === 'object') {
+            applyPulledSettings(parsed.settings);
+          }
           if (parsed.schoolConfig) schoolConfig = parsed.schoolConfig;
           if (parsed.subjectsList) subjectsList = parsed.subjectsList;
+          if (parsed.cardDesignConfig) cardDesignConfig = parsed.cardDesignConfig;
+          if (parsed.raporDesignConfig) raporDesignConfig = { ...DEFAULT_RAPOR_DESIGN, ...parsed.raporDesignConfig };
           if (Array.isArray(parsed.teachersList)) teachersList = parsed.teachersList;
           if (parsed.teacherAttendance && typeof parsed.teacherAttendance === 'object') teacherAttendance = parsed.teacherAttendance;
-          saveAll(true);
+          clearTimeout(cloudSyncTimer);
+          cloudSyncTimer = null;
+          clearTimeout(fbFullSyncTimer);
+          fbFullSyncTimer = null;
+          cloudSyncApplying = true;
+          fbApplying = true;
+          try {
+            saveAll(false);
+            if (fbDb && firebaseConfig.enabled) {
+              await Promise.all([
+                fbDb.ref('simadin/scores').remove().catch(() => {}),
+                fbDb.ref('simadin/raporMeta').remove().catch(() => {})
+              ]);
+              await pushFullStateToFirebase(true, true);
+            }
+            const gasUrl = (gasConfig.webAppUrl || '').trim();
+            if (gasUrl && navigator.onLine) {
+              try {
+                const res = await fetch(gasUrl, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                  body: JSON.stringify({
+                    action: 'sync_all',
+                    replace: true,
+                    data: appData,
+                    settings: collectAppSettingsPayload()
+                  })
+                });
+                const json = await res.json();
+                if (json && json.status === 'ok' && typeof json.revision !== 'undefined') {
+                  gasConfig.lastRevision = Number(json.revision || 0);
+                  gasConfig.lastSyncTime = new Date().toLocaleString('id-ID');
+                  gasConfig.connected = true;
+                  localStorage.setItem(KEYS.GAS, JSON.stringify(gasConfig));
+                }
+              } catch (gasErr) {
+                console.warn('SIMADIN GAS restore replace error:', gasErr);
+              }
+            }
+          } finally {
+            cloudSyncApplying = false;
+            fbApplying = false;
+          }
           renderCurrentTab();
+          if (typeof lucide !== 'undefined') lucide.createIcons();
           showToast('Seluruh data berhasil direstore dari file Backup JSON!', 'success');
         } catch (err) {
           showToast('Gagal membaca file backup: ' + err.message, 'error');
+        } finally {
+          input.value = '';
         }
       };
-      reader.readAsText(file);
+      reader.readAsText(file, 'UTF-8');
     }
 
     function collectAppSettingsPayload() {
@@ -8973,7 +9204,8 @@ function replaceStudentNfcCard(ck,id){const st=appData[ck]&&appData[ck].students
         if (fbDb && firebaseConfig.enabled) {
           await Promise.all([
             fbDb.ref('simadin/scores').remove().catch(() => {}),
-            fbDb.ref('simadin/raporMeta').remove().catch(() => {})
+            fbDb.ref('simadin/raporMeta').remove().catch(() => {}),
+            fbDb.ref('simadin/photos').remove().catch(() => {})
           ]);
           await pushFullStateToFirebase(true, true);
         }
