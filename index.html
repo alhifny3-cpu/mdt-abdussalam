@@ -4403,15 +4403,16 @@ footer{background:var(--mdt-navy)!important}
     }
 
     function downloadBiodataCsvTemplate() {
-      const headers = ['ID_BARCODE', 'NIS', 'NAMA_SANTRI', 'JK', 'TTL', 'WALI', 'TGL_MASUK', 'ALAMAT', 'STATUS'];
+      const headers = ['ID_BARCODE', 'NIS', 'NAMA_SANTRI', 'JK', 'TTL', 'WALI', 'TGL_MASUK', 'ALAMAT', 'STATUS', 'KELAS'];
       const rows = [headers.join(',')];
-      Object.values(appData).forEach(cls => {
-        cls.students.forEach(st => {
+      Object.entries(appData).forEach(([classKey, cls]) => {
+        (cls.students || []).forEach(st => {
           rows.push([
             `"${st.id}"`, `"${st.nis || ''}"`, `"${(st.name || '').replace(/"/g, '""')}"`,
             `"${st.gender || 'L'}"`, `"${(st.ttl || '').replace(/"/g, '""')}"`,
             `"${(st.wali || '').replace(/"/g, '""')}"`, `"${st.tglMasuk || '2026-07-13'}"`,
-            `"${(st.alamat || '').replace(/"/g, '""')}"`, `"${st.status || 'Aktif'}"`
+            `"${(st.alamat || '').replace(/"/g, '""')}"`, `"${st.status || 'Aktif'}"`,
+            `"${String(classKey).replace(/"/g, '""')}"`
           ].join(','));
         });
       });
@@ -4479,12 +4480,45 @@ footer{background:var(--mdt-navy)!important}
       return result;
     }
 
-    function applyImportedStudentRows(rows) {
+    function resolveImportTargetClassKey(rawKelas, rawId) {
+      const normalize = s => String(s || '').trim().toUpperCase().replace(/\s+/g, ' ');
+      const keys = Object.keys(appData || {});
+      const target = normalize(rawKelas);
+      if (target) {
+        // 1) Exact key match
+        const byKey = keys.find(k => normalize(k) === target);
+        if (byKey) return byKey;
+        // 2) Class title match
+        const byTitle = keys.find(k => normalize((appData[k] || {}).title) === target);
+        if (byTitle) return byTitle;
+        // 3) Class code match
+        const byCode = keys.find(k => normalize((appData[k] || {}).code) === target);
+        if (byCode) return byCode;
+        // 4) Substring match (e.g., "1 PUTRI" -> "KELAS 1 PUTRI")
+        const bySub = keys.find(k => normalize(k).includes(target) || target.includes(normalize(k)));
+        if (bySub) return bySub;
+      }
+      // 5) Infer class from ID_BARCODE code segment (e.g., MDT-KLS2P-001)
+      const parts = String(rawId || '').trim().toUpperCase().split('-');
+      if (parts.length >= 2) {
+        const codePart = parts[1];
+        const byIdCode = keys.find(k => normalize((appData[k] || {}).code) === codePart);
+        if (byIdCode) return byIdCode;
+      }
+      // 6) Fallback to currently open class
+      return state.santriClass;
+    }
+
+    function applyImportedStudentRows(rows, headers) {
       if (!Array.isArray(rows) || rows.length === 0) {
         showToast('Data santri di file kosong atau tidak terbaca.', 'error');
         return;
       }
+      const normHeaders = (headers || []).map(h => String(h || '').trim().toUpperCase().replace(/\s+/g, '_'));
+      const kelasColIdx = normHeaders.findIndex(h => ['KELAS', 'CLASS', 'ROMBEL', 'NAMA_KELAS'].includes(h));
+
       let updated = 0, added = 0, skipped = 0;
+      const touchedClasses = new Set();
       const idMap = {};
       const nisMap = {};
       Object.values(appData).forEach(cls => (cls.students || []).forEach(s => {
@@ -4502,6 +4536,7 @@ footer{background:var(--mdt-navy)!important}
         const rawTglMasuk = String(cols[6] || '').trim();
         const rawAlamat = String(cols[7] || '').trim();
         const rawStatus = String(cols[8] || '').trim();
+        const rawKelas = kelasColIdx >= 0 ? String(cols[kelasColIdx] || '').trim() : String(cols[9] || '').trim();
 
         const st = (rawId && idMap[rawId.toUpperCase()]) || (rawNis && nisMap[rawNis.toUpperCase()]) || null;
         if (st) {
@@ -4516,7 +4551,8 @@ footer{background:var(--mdt-navy)!important}
           st.updatedAt = Date.now();
           updated++;
         } else if (rawName) {
-          const targetClass = appData[state.santriClass];
+          const targetKey = resolveImportTargetClassKey(rawKelas, rawId);
+          const targetClass = appData[targetKey];
           if (!targetClass) { skipped++; return; }
           if (!Array.isArray(targetClass.students)) targetClass.students = [];
           const nextNo = targetClass.students.length > 0 ? Math.max(...targetClass.students.map(x => Number(x.no || 0))) + 1 : 1;
@@ -4542,6 +4578,7 @@ footer{background:var(--mdt-navy)!important}
           targetClass.students.push(newObj);
           idMap[newId.toUpperCase()] = newObj;
           if (rawNis) nisMap[rawNis.toUpperCase()] = newObj;
+          touchedClasses.add(targetKey);
           added++;
         } else {
           skipped++;
@@ -4549,14 +4586,15 @@ footer{background:var(--mdt-navy)!important}
       });
 
       if (updated === 0 && added === 0) {
-        showToast('Tidak ada data yang cocok atau valid. Pastikan kolom mengikuti template (ID_BARCODE, NIS, NAMA_SANTRI, ...).', 'warning');
+        showToast('Tidak ada data yang cocok atau valid. Pastikan kolom mengikuti template (ID_BARCODE, NIS, NAMA_SANTRI, ..., KELAS).', 'warning');
         return;
       }
       saveAll(true);
       closeModal();
       renderSantriView();
       lucide.createIcons();
-      showToast(`Impor selesai: ${updated} diperbarui, ${added} baru ditambahkan${skipped ? `, ${skipped} dilewati` : ''}. Absensi lama tetap aman!`, 'success');
+      const kelasInfo = touchedClasses.size ? ` ke ${touchedClasses.size} kelas` : '';
+      showToast(`Impor selesai: ${updated} diperbarui, ${added} baru ditambahkan${kelasInfo}${skipped ? `, ${skipped} dilewati` : ''}. Absensi lama tetap aman!`, 'success');
     }
 
     async function handleCsvBiodataUpload(e) {
@@ -4575,14 +4613,15 @@ footer{background:var(--mdt-navy)!important}
           const ws = wb.Sheets[wb.SheetNames[0]];
           const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
           if (aoa.length < 2) { showToast('File Excel kosong!', 'error'); return; }
-          applyImportedStudentRows(aoa.slice(1));
+          applyImportedStudentRows(aoa.slice(1), aoa[0]);
         } else {
           const text = (await file.text()).replace(/^\uFEFF/, '');
           const lines = text.split(/\r?\n/).filter(l => l.trim());
           if (lines.length < 2) { showToast('File CSV kosong!', 'error'); return; }
           const delim = detectCsvDelimiter(lines[0]);
+          const headers = parseCsvLine(lines[0], delim);
           const rows = lines.slice(1).map(l => parseCsvLine(l, delim));
-          applyImportedStudentRows(rows);
+          applyImportedStudentRows(rows, headers);
         }
       } catch (err) {
         showToast('Gagal membaca file impor: ' + (err.message || err), 'error');
