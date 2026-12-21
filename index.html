@@ -930,6 +930,10 @@ footer{background:var(--mdt-navy)!important}
     })();
     let fbDb = null;
     let fbListenersAttached = false;
+    const fbClientId = 'cli_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now();
+    let fbFullSyncTimer = null;
+    let fbApplying = false;
+    let fbLastFullTs = 0;
     const DEFAULT_CARD_DESIGN = {
       ID_CARD: {
         headerColor: '#0b399c',
@@ -1367,6 +1371,7 @@ footer{background:var(--mdt-navy)!important}
         updateHeaderBrand();
         updateCloudBadge();
         scheduleCloudSync();
+        scheduleFirebaseFullSync();
         if (notify) showToast('Perubahan berhasil disimpan!', 'success');
       } catch (e) {
         showToast('Gagal menyimpan ke penyimpanan lokal.', 'error');
@@ -1454,6 +1459,7 @@ footer{background:var(--mdt-navy)!important}
           fbDb.ref('.info/connected').off();
           fbDb.ref('simadin/scores').off();
           fbDb.ref('simadin/raporMeta').off();
+          fbDb.ref('simadin/fullState').off();
         } catch (e) {}
       }
       fbListenersAttached = false;
@@ -1626,6 +1632,52 @@ footer{background:var(--mdt-navy)!important}
           console.warn('SIMADIN Firebase meta listen error:', err);
         });
 
+        fbDb.ref('simadin/fullState').on('value', snap => {
+          const entry = snap.val();
+          if (!entry || typeof entry !== 'object' || !entry.payload) return;
+          if (entry.clientId === fbClientId) return;
+          const remoteTs = Number(entry.updatedAt || 0);
+          if (remoteTs <= fbLastFullTs) return;
+          try {
+            const parsed = JSON.parse(entry.payload);
+            if (!parsed || typeof parsed !== 'object') return;
+            fbLastFullTs = remoteTs;
+            fbApplying = true;
+            cloudSyncApplying = true;
+            if (parsed.appData && typeof parsed.appData === 'object' && Object.keys(parsed.appData).length > 0) {
+              appData = mergeDatabaseClient(appData, parsed.appData);
+              ensurePutriClasses(appData);
+              localStorage.setItem(KEYS.DB, JSON.stringify(appData));
+            }
+            if (parsed.settings && typeof parsed.settings === 'object') {
+              applyPulledSettings(parsed.settings);
+              localStorage.setItem(KEYS.SCHOOL, JSON.stringify(schoolConfig));
+              localStorage.setItem(KEYS.SUBJECTS, JSON.stringify(subjectsList));
+              localStorage.setItem(KEYS.CARD_DESIGN, JSON.stringify(cardDesignConfig));
+              localStorage.setItem(KEYS.RAPOR_DESIGN, JSON.stringify(raporDesignConfig));
+              localStorage.setItem(KEYS.TEACHERS, JSON.stringify(teachersList));
+              localStorage.setItem(KEYS.TEACHER_ATTENDANCE, JSON.stringify(teacherAttendance));
+              updateHeaderBrand();
+            }
+            firebaseConfig.lastSyncTime = new Date().toLocaleTimeString('id-ID');
+            localStorage.setItem(KEYS.FIREBASE, JSON.stringify(firebaseConfig));
+            if (!isUserActivelyEditingInput()) {
+              deferredCloudRender = false;
+              renderCurrentTab();
+              if (typeof lucide !== 'undefined') lucide.createIcons();
+            } else {
+              deferredCloudRender = true;
+            }
+          } catch (e) {
+            console.warn('SIMADIN Firebase fullState parse error:', e);
+          } finally {
+            fbApplying = false;
+            cloudSyncApplying = false;
+          }
+        }, err => {
+          console.warn('SIMADIN Firebase fullState listen error:', err);
+        });
+
         return true;
       } catch (err) {
         console.warn('SIMADIN Firebase init error:', err);
@@ -1666,6 +1718,39 @@ footer{background:var(--mdt-navy)!important}
           console.warn('SIMADIN Firebase write meta error:', err);
         });
       } catch (e) {}
+    }
+
+    function scheduleFirebaseFullSync() {
+      if (fbApplying || cloudSyncApplying || !fbDb || !firebaseConfig.enabled) return;
+      clearTimeout(fbFullSyncTimer);
+      fbFullSyncTimer = setTimeout(() => {
+        fbFullSyncTimer = null;
+        pushFullStateToFirebase(true);
+      }, 450);
+    }
+
+    async function pushFullStateToFirebase(silent = true) {
+      if (!fbDb || !firebaseConfig.enabled) return false;
+      try {
+        const now = Date.now();
+        fbLastFullTs = now;
+        const snapshot = {
+          appData: appData || {},
+          settings: collectAppSettingsPayload()
+        };
+        await fbDb.ref('simadin/fullState').set({
+          payload: JSON.stringify(snapshot),
+          updatedAt: now,
+          clientId: fbClientId
+        });
+        firebaseConfig.lastSyncTime = new Date().toLocaleTimeString('id-ID');
+        localStorage.setItem(KEYS.FIREBASE, JSON.stringify(firebaseConfig));
+        return true;
+      } catch (e) {
+        console.warn('SIMADIN Firebase fullState write error:', e);
+        if (!silent) showToast('Gagal kirim data lengkap ke Firebase: ' + (e.message || e), 'error');
+        return false;
+      }
     }
 
     async function saveAndConnectFirebase() {
@@ -1741,11 +1826,12 @@ footer{background:var(--mdt-navy)!important}
         });
         await fbDb.ref('simadin/scores').update(scoresPayload);
         await fbDb.ref('simadin/raporMeta').update(metaPayload);
+        await pushFullStateToFirebase(true);
         firebaseConfig.lastSyncTime = new Date().toLocaleTimeString('id-ID');
         localStorage.setItem(KEYS.FIREBASE, JSON.stringify(firebaseConfig));
         renderCloudView();
         if (typeof lucide !== 'undefined') lucide.createIcons();
-        showToast('Semua nilai berhasil dikirim ke Firebase Realtime!', 'success');
+        showToast('Semua data (santri, absensi, nilai, guru & pengaturan) berhasil dikirim ke Firebase!', 'success');
       } catch (e) {
         showToast('Gagal kirim ke Firebase: ' + (e.message || e), 'error');
       }
@@ -1758,20 +1844,50 @@ footer{background:var(--mdt-navy)!important}
       }
       showToast('Menarik nilai dari Firebase...', 'warning');
       try {
-        const [sSnap, mSnap] = await Promise.all([
+        const [fSnap, sSnap, mSnap] = await Promise.all([
+          fbDb.ref('simadin/fullState').once('value'),
           fbDb.ref('simadin/scores').once('value'),
           fbDb.ref('simadin/raporMeta').once('value')
         ]);
+        let changed = false;
+        const fEntry = fSnap.val();
+        if (fEntry && fEntry.payload) {
+          try {
+            const parsed = JSON.parse(fEntry.payload);
+            fbApplying = true;
+            cloudSyncApplying = true;
+            if (parsed.appData && typeof parsed.appData === 'object' && Object.keys(parsed.appData).length > 0) {
+              appData = mergeDatabaseClient(appData, parsed.appData);
+              ensurePutriClasses(appData);
+              changed = true;
+            }
+            if (parsed.settings && typeof parsed.settings === 'object') {
+              applyPulledSettings(parsed.settings);
+              localStorage.setItem(KEYS.SCHOOL, JSON.stringify(schoolConfig));
+              localStorage.setItem(KEYS.SUBJECTS, JSON.stringify(subjectsList));
+              localStorage.setItem(KEYS.CARD_DESIGN, JSON.stringify(cardDesignConfig));
+              localStorage.setItem(KEYS.RAPOR_DESIGN, JSON.stringify(raporDesignConfig));
+              localStorage.setItem(KEYS.TEACHERS, JSON.stringify(teachersList));
+              localStorage.setItem(KEYS.TEACHER_ATTENDANCE, JSON.stringify(teacherAttendance));
+              updateHeaderBrand();
+              changed = true;
+            }
+            fbLastFullTs = Math.max(fbLastFullTs, Number(fEntry.updatedAt || 0));
+          } finally {
+            fbApplying = false;
+            cloudSyncApplying = false;
+          }
+        }
         const c1 = applyFirebaseScoresSnapshot(sSnap.val());
         const c2 = applyFirebaseMetaSnapshot(mSnap.val());
-        if (c1 || c2) {
+        if (changed || c1 || c2) {
           localStorage.setItem(KEYS.DB, JSON.stringify(appData));
         }
         firebaseConfig.lastSyncTime = new Date().toLocaleTimeString('id-ID');
         localStorage.setItem(KEYS.FIREBASE, JSON.stringify(firebaseConfig));
         renderCurrentTab();
         if (typeof lucide !== 'undefined') lucide.createIcons();
-        showToast(c1 || c2 ? 'Nilai terbaru dari Firebase berhasil diterapkan!' : 'Data sudah sama dengan Firebase.', 'success');
+        showToast(changed || c1 || c2 ? 'Semua data terbaru dari Firebase berhasil diterapkan!' : 'Data sudah sama dengan Firebase.', 'success');
       } catch (e) {
         showToast('Gagal tarik dari Firebase: ' + (e.message || e), 'error');
       }
@@ -6015,7 +6131,7 @@ function initializeSimadinDrive() {
                   ${firebaseConfig.connected ? 'Tersambung Realtime' : (firebaseConfig.databaseUrl && firebaseConfig.enabled ? 'Menghubungkan...' : 'Belum Aktif')}
                 </span>
               </div>
-              <p class="text-xs text-slate-500 mb-4">Saat nilai diubah di HP B, otomatis langsung muncul di HP A dalam hitungan milidetik. Google Drive tetap aktif sebagai backup.</p>
+              <p class="text-xs text-slate-500 mb-4">Semua data (santri, absensi KBM &amp; guru, nilai, rapor, mapel, dan pengaturan) tersinkron realtime antar HP. Google Drive tetap aktif sebagai backup.</p>
 
               <div class="space-y-3.5">
                 <div>
@@ -6030,8 +6146,8 @@ function initializeSimadinDrive() {
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <button onclick="saveAndConnectFirebase()" class="py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer">Simpan &amp; Hubungkan</button>
-                  <button onclick="pushAllScoresToFirebase()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Kirim Nilai ke Firebase</button>
-                  <button onclick="pullAllScoresFromFirebase()" class="py-2.5 px-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold cursor-pointer">Tarik Nilai dari Firebase</button>
+                  <button onclick="pushAllScoresToFirebase()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">Kirim Semua Data</button>
+                  <button onclick="pullAllScoresFromFirebase()" class="py-2.5 px-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold cursor-pointer">Tarik Semua Data</button>
                 </div>
 
                 ${firebaseConfig.lastSyncTime ? `<div class="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 font-semibold">Update realtime terakhir: ${firebaseConfig.lastSyncTime}</div>` : ''}
@@ -8576,6 +8692,11 @@ function replaceStudentNfcCard(ck,id){const st=appData[ck]&&appData[ck].students
         }
       });
       window.addEventListener('pagehide', () => {
+        if (fbFullSyncTimer) {
+          clearTimeout(fbFullSyncTimer);
+          fbFullSyncTimer = null;
+          pushFullStateToFirebase(true);
+        }
         if (cloudSyncTimer) {
           clearTimeout(cloudSyncTimer);
           cloudSyncTimer = null;
