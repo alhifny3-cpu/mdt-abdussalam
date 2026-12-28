@@ -3273,15 +3273,22 @@ footer{background:var(--mdt-navy)!important}
                 <span class="text-[11px] font-bold text-emerald-700">${state.recentScans.length} Log</span>
               </div>
               <div class="divide-y divide-slate-100 max-h-72 overflow-y-auto">
-                ${state.recentScans.length === 0 ? `<div class="p-6 text-center text-xs text-slate-400">Belum ada pemindaian pada sesi ini.</div>` : state.recentScans.map(sc => `
-                  <div class="px-5 py-3 flex items-center justify-between text-xs">
-                    <div>
-                      <div class="font-bold text-slate-900">${sc.name} <span class="text-[10px] font-normal text-slate-500">(${sc.classKey})</span></div>
+                ${state.recentScans.length === 0 ? `<div class="p-6 text-center text-xs text-slate-400">Belum ada pemindaian pada sesi ini.</div>` : state.recentScans.map((sc, sIdx) => `
+                  <div class="px-5 py-3 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                      <div class="font-bold text-slate-900 truncate">${sc.name} <span class="text-[10px] font-normal text-slate-500">(${sc.classKey})</span></div>
                       <div class="text-[11px] text-slate-500">${sc.mode === 'UJIAN' ? `Ujian ${sc.subject}` : 'KBM Harian'} • ${sc.method}</div>
                     </div>
-                    <div class="text-right">
-                      <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-extrabold">${sc.status}</span>
-                      <div class="text-[10px] text-slate-400 font-mono mt-0.5">${sc.time}</div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      ${sc.mode === 'KBM' ? `
+                        <select onchange="editRecentScanStatus(${sIdx}, this.value)" title="Ubah status kehadiran" class="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 font-extrabold text-[11px] cursor-pointer">
+                          <option value="H" ${sc.status === 'H' ? 'selected' : ''}>H</option>
+                          <option value="I" ${sc.status === 'I' ? 'selected' : ''}>I</option>
+                          <option value="S" ${sc.status === 'S' ? 'selected' : ''}>S</option>
+                          <option value="A" ${sc.status === 'A' ? 'selected' : ''}>A</option>
+                        </select>
+                      ` : `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-extrabold">${sc.status}</span>`}
+                      <div class="text-[10px] text-slate-400 font-mono">${sc.time}</div>
                     </div>
                   </div>
                 `).join('')}
@@ -3392,7 +3399,10 @@ footer{background:var(--mdt-navy)!important}
                         <span class="font-bold text-slate-800">${rec.name || sid}</span>
                         <span class="text-[10px] text-slate-400">(${rec.classKey || '-'})</span>
                       </div>
-                      <button type="button" onclick="deleteFaceDescriptor('${sid}')" class="text-rose-600 font-bold hover:underline cursor-pointer shrink-0">Hapus</button>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" onclick="selectFaceForReEnroll('${sid}', '${String(rec.classKey || '').replace(/'/g, "\'")}')" class="text-indigo-700 font-bold hover:underline cursor-pointer">Ubah</button>
+                        <button type="button" onclick="deleteFaceDescriptor('${sid}')" class="text-rose-600 font-bold hover:underline cursor-pointer">Hapus</button>
+                      </div>
                     </div>
                   `).join('')}
               </div>
@@ -3403,6 +3413,22 @@ footer{background:var(--mdt-navy)!important}
 
       if (state.cameraActive) startQrCameraStream();
       if (faceRunning && faceStream) reattachFaceVideoStream();
+    }
+
+    function editRecentScanStatus(idx, newStatus) {
+      const sc = state.recentScans[idx];
+      if (!sc || sc.mode !== 'KBM') return;
+      const cls = appData[sc.classKey];
+      const st = cls && (cls.students || []).find(s => s.id === sc.id);
+      if (!st) { showToast('Data santri tidak ditemukan.', 'error'); return; }
+      const dt = sc.date || state.scanDate;
+      setAttendanceRecordWithTs(st, dt, newStatus);
+      st.meta = st.meta || {};
+      st.meta[dt] = { ...(st.meta[dt] || {}), method: sc.method || 'Edit Manual', time: sc.time };
+      sc.status = newStatus;
+      saveAll(true);
+      showToast(`Status ${st.name} (${dt}) diubah menjadi ${newStatus}.`, 'success');
+      if (state.activeTab === 'scanner') { renderScannerView(); if (window.lucide) lucide.createIcons(); }
     }
 
     function handleManualScanSubmit(e) {
@@ -3674,6 +3700,19 @@ footer{background:var(--mdt-navy)!important}
       } catch (err) {
         showToast(err.message || 'Gagal memproses foto wajah.', 'error');
       }
+    }
+
+    function selectFaceForReEnroll(sid, classKey) {
+      if (classKey && appData[classKey]) {
+        faceRegClass = classKey;
+        const cSel = document.getElementById('face-reg-class');
+        if (cSel) cSel.value = classKey;
+        populateFaceStudentSelect();
+      }
+      const sSel = document.getElementById('face-reg-student');
+      if (sSel) sSel.value = sid;
+      setFaceStatus('Santri dipilih untuk rekam ulang wajah. Klik Rekam dari Kamera / Upload Foto.', 'warn');
+      sSel?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
     function deleteFaceDescriptor(sid) {
@@ -6203,7 +6242,10 @@ function printBatchCards(){
                   <span class="px-2 py-0.5 rounded bg-slate-100 text-[10px] font-bold mr-2">${s.category}</span>
                   <span class="font-bold text-slate-900">${s.nameId}</span> — <span class="font-arabic text-sm text-emerald-800">${s.nameAr}</span>
                 </div>
-                <button onclick="subjectsList.splice(${idx}, 1); bumpMetaTs('subjects'); saveAll(); openManageSubjectsModal(); renderNilaiView(); lucide.createIcons();" class="text-rose-600 hover:underline font-bold cursor-pointer">Hapus</button>
+                <div class="flex items-center gap-3 shrink-0">
+                  <button onclick="openEditSubjectModal(${idx}, 'MODAL')" class="text-[#1248b8] hover:underline font-bold cursor-pointer">Edit</button>
+                  <button onclick="subjectsList.splice(${idx}, 1); bumpMetaTs('subjects'); saveAll(); openManageSubjectsModal(); renderNilaiView(); lucide.createIcons();" class="text-rose-600 hover:underline font-bold cursor-pointer">Hapus</button>
+                </div>
               </div>
             `).join('')}
           </div>
@@ -8085,9 +8127,12 @@ function initializeSimadinDrive() {
                       <div class="font-bold text-slate-900 truncate">${u.name}</div>
                       <div class="text-[11px] text-slate-500 font-mono">@${u.username} • ${u.role}</div>
                     </div>
-                    ${u.username.toLowerCase() === 'admin' ? `<span class="text-[10px] font-bold text-slate-400 px-2">Utama</span>` : `
-                      <button type="button" onclick="deleteAuthUser(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px] cursor-pointer">Hapus</button>
-                    `}
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button type="button" onclick="openEditAuthUserModal(${idx})" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1248b8] font-bold text-[11px] cursor-pointer">Edit</button>
+                      ${u.username.toLowerCase() === 'admin' ? `<span class="text-[10px] font-bold text-slate-400 px-1.5">Utama</span>` : `
+                        <button type="button" onclick="deleteAuthUser(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px] cursor-pointer">Hapus</button>
+                      `}
+                    </div>
                   </div>
                 `).join('')}
               </div>
@@ -8160,6 +8205,72 @@ function initializeSimadinDrive() {
       authConfig.users=result.users||[];
       saveAuthConfig();
       return authConfig.users;
+    }
+
+    function openEditAuthUserModal(idx) {
+      const u = authConfig.users[idx];
+      if (!u) return;
+      const isMainAdmin = u.username.toLowerCase() === 'admin';
+      openModal(`
+        <div class="p-6 max-w-md mx-auto">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Edit Akun @${u.username}</h3>
+              <p class="text-[11px] text-slate-500">Kosongkan kolom password jika tidak ingin mengganti password.</p>
+            </div>
+            <button onclick="openAccountModal()" class="text-slate-400 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <form onsubmit="saveEditedAuthUser(event, ${idx})" class="space-y-3 text-xs">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Nama Lengkap</label>
+              <input type="text" id="edit-user-name" required value="${String(u.name || '').replace(/"/g, '&quot;')}" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Role / Hak Akses</label>
+              <select id="edit-user-role" ${isMainAdmin ? 'disabled' : ''} class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-bold">
+                <option value="USTADZ" ${u.role === 'USTADZ' ? 'selected' : ''}>USTADZ (Akses Penuh KBM &amp; Rapor)</option>
+                <option value="PIKET" ${u.role === 'PIKET' ? 'selected' : ''}>PIKET (Dashboard, Scan &amp; Absensi)</option>
+                <option value="ADMIN" ${u.role === 'ADMIN' ? 'selected' : ''}>ADMIN (Akses Penuh + Kelola Akun)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Reset Password Baru (Opsional)</label>
+              <input type="password" id="edit-user-pass" minlength="8" placeholder="Kosongkan jika tetap (min 8 karakter)" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+            </div>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+              <input type="checkbox" id="edit-user-active" ${u.active !== false ? 'checked' : ''} ${isMainAdmin ? 'disabled' : ''} class="rounded text-emerald-600" />
+              <span class="font-bold text-slate-700">Akun Aktif</span>
+            </label>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="openAccountModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold cursor-pointer">Batal</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-[#1248b8] hover:bg-[#0b399c] text-white font-extrabold cursor-pointer">Simpan Akun</button>
+            </div>
+          </form>
+        </div>
+      `);
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function saveEditedAuthUser(e, idx) {
+      e.preventDefault();
+      const target = authConfig.users[idx];
+      if (!target) return;
+      const isMainAdmin = target.username.toLowerCase() === 'admin';
+      const name = document.getElementById('edit-user-name')?.value.trim();
+      const role = isMainAdmin ? 'ADMIN' : (document.getElementById('edit-user-role')?.value || target.role);
+      const password = document.getElementById('edit-user-pass')?.value || '';
+      const active = isMainAdmin ? true : !!document.getElementById('edit-user-active')?.checked;
+      if (!name) return;
+      try {
+        const payload = { name, username: target.username, role, active };
+        if (password) payload.password = password;
+        await authApi('auth_admin_save', { token: currentSession.token, user: payload });
+        await refreshCentralUsers();
+        showToast('Akun @' + target.username + ' berhasil diperbarui.', 'success');
+        openAccountModal();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
     }
 
     async function deleteAuthUser(idx) {
@@ -8280,9 +8391,10 @@ function initializeSimadinDrive() {
               <label class="block text-xs font-extrabold text-slate-800 mb-2">Daftar Wali Kelas per Rombel</label>
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 ${Object.keys(appData).map(k => `
-                  <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                    <span class="block text-[10px] font-extrabold text-slate-500 mb-1">${k}</span>
-                    <input type="text" id="set-wali-${k.replace(/\s+/g, '_')}" value="${schoolConfig.waliKelas[k] || 'Ustadz Sampuji'}" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold" />
+                  <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                    <span class="block text-[10px] font-extrabold text-slate-500">${k}</span>
+                    <input type="text" id="set-title-${k.replace(/\s+/g, '_')}" value="${String(appData[k]?.title || k).replace(/"/g, '&quot;')}" placeholder="Label tampilan kelas" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-[#1248b8]" title="Label tampilan kelas (kunci kelas tetap aman)" />
+                    <input type="text" id="set-wali-${k.replace(/\s+/g, '_')}" value="${schoolConfig.waliKelas[k] || 'Ustadz Sampuji'}" placeholder="Nama wali kelas" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold" />
                   </div>
                 `).join('')}
               </div>
@@ -8364,7 +8476,10 @@ function initializeSimadinDrive() {
                       <div class="font-extrabold text-slate-900 mt-1 truncate">${s.nameId}</div>
                       <div class="font-arabic text-sm text-slate-600">${s.nameAr}</div>
                     </div>
-                    <button type="button" onclick="deleteSubjectFromSettings(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px] cursor-pointer shrink-0">Hapus</button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button type="button" onclick="openEditSubjectModal(${idx}, 'SETTINGS')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1248b8] font-bold text-[11px] cursor-pointer">Edit</button>
+                      <button type="button" onclick="deleteSubjectFromSettings(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px] cursor-pointer">Hapus</button>
+                    </div>
                   </div>
                 `).join('')}
               </div>
@@ -8569,6 +8684,8 @@ function initializeSimadinDrive() {
       Object.keys(appData).forEach(k => {
         const el = document.getElementById(`set-wali-${k.replace(/\s+/g, '_')}`);
         if (el) schoolConfig.waliKelas[k] = el.value.trim();
+        const tEl = document.getElementById(`set-title-${k.replace(/\s+/g, '_')}`);
+        if (tEl && appData[k]) appData[k].title = tEl.value.trim() || k;
       });
       saveAll(true);
       renderPengaturanView();
@@ -8617,6 +8734,68 @@ function initializeSimadinDrive() {
       saveAll(true);
       renderPengaturanView();
       lucide.createIcons();
+    }
+
+    function openEditSubjectModal(idx, source = 'SETTINGS') {
+      const s = subjectsList[idx];
+      if (!s) return;
+      const curCat = (s.category === 'ILMU ALAT & FIQIH') ? 'TULIS' : (s.category === 'AKHLAK & AL-QURAN') ? 'HAFALAN' : (s.category || 'TULIS');
+      openModal(`
+        <div class="p-6 max-w-md mx-auto">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Edit Mata Pelajaran</h3>
+              <p class="text-[11px] text-slate-500">ID mapel (<span class="font-mono">${s.id}</span>) tetap dipertahankan agar nilai santri lama aman.</p>
+            </div>
+            <button onclick="closeModal()" class="text-slate-400 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+          </div>
+          <form onsubmit="saveEditedSubject(event, ${idx}, '${source}')" class="space-y-3 text-xs">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Kategori Rapor</label>
+              <select id="edit-sub-cat" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-bold">
+                <option value="TULIS" ${curCat === 'TULIS' ? 'selected' : ''}>A. Tes Tulis (TULIS)</option>
+                <option value="HAFALAN" ${curCat === 'HAFALAN' ? 'selected' : ''}>B. Hafalan &amp; Bacaan (HAFALAN)</option>
+                <option value="PRAKTIK" ${curCat === 'PRAKTIK' ? 'selected' : ''}>C. Praktik (PRAKTIK)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Nama Indonesia</label>
+              <input type="text" id="edit-sub-id" required value="${String(s.nameId || '').replace(/"/g, '&quot;')}" class="w-full rounded-xl border border-slate-300 px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Nama Arab</label>
+              <input type="text" id="edit-sub-ar" required dir="rtl" value="${String(s.nameAr || '').replace(/"/g, '&quot;')}" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-arabic text-base" />
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold cursor-pointer">Batal</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-[#1248b8] hover:bg-[#0b399c] text-white font-extrabold cursor-pointer">Simpan Perubahan</button>
+            </div>
+          </form>
+        </div>
+      `);
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function saveEditedSubject(e, idx, source) {
+      e.preventDefault();
+      const s = subjectsList[idx];
+      if (!s) return;
+      s.category = document.getElementById('edit-sub-cat').value;
+      s.nameId = document.getElementById('edit-sub-id').value.trim();
+      s.nameAr = document.getElementById('edit-sub-ar').value.trim();
+      if (!s.nameId || !s.nameAr) return;
+      bumpMetaTs('subjects');
+      saveAll(true);
+      showToast(`Mapel "${s.nameId}" berhasil diperbarui (nilai lama tetap aman).`, 'success');
+      if (source === 'MODAL') {
+        openManageSubjectsModal();
+        if (state.activeTab === 'nilai') renderNilaiView();
+      } else {
+        closeModal();
+        renderPengaturanView();
+      }
+      if (state.activeTab === 'rapor') renderRaporView();
+      if (window.lucide) lucide.createIcons();
     }
 
     function deleteSubjectFromSettings(idx) {
