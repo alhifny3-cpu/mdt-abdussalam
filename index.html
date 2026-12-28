@@ -1297,8 +1297,11 @@ footer{background:var(--mdt-navy)!important}
       });
       (json.logs || []).forEach(l => {
         if (map[l.id]) {
-          map[l.id].attendance[l.date] = l.status;
-          map[l.id].meta[l.date] = { method: l.method, time: l.time };
+          const dtKey = normalizeAttDateKey(l.date);
+          const stVal = String(l.status || '').trim().toUpperCase();
+          if (!dtKey || !stVal) return;
+          map[l.id].attendance[dtKey] = stVal;
+          map[l.id].meta[dtKey] = { method: l.method, time: l.time };
         }
       });
       (json.examLogs || []).forEach(ex => {
@@ -2257,6 +2260,21 @@ footer{background:var(--mdt-navy)!important}
       showToast(`Periode: ${formatMonthLabel(state.selectedMonth)} • ${state.semester} (${state.academicYear})`, 'success');
     }
 
+    function normalizeAttDateKey(raw) {
+      if (raw === null || raw === undefined) return '';
+      const s = String(raw).trim();
+      if (!s) return '';
+      const isoMatch = s.match(/^(\d{4}-\d{2}-\d{2})/);
+      if (isoMatch) return isoMatch[1];
+      const dmyMatch = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+      if (dmyMatch) return `${dmyMatch[3]}-${String(dmyMatch[2]).padStart(2, '0')}-${String(dmyMatch[1]).padStart(2, '0')}`;
+      const parsed = new Date(s);
+      if (!Number.isNaN(parsed.getTime())) {
+        return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+      }
+      return s;
+    }
+
     function getStudentSemesterAttendanceStats(student, academicYear, semester) {
       const pKey = `${academicYear}_${semester}`;
       const ma = student && student.rapor && student.rapor[pKey] && student.rapor[pKey].manualAttendance;
@@ -2267,18 +2285,22 @@ footer{background:var(--mdt-navy)!important}
         const A = Math.max(0, Number(ma.A || 0));
         const totalRecorded = H + I + S + A;
         const hasExplicitPct = ma.pct !== null && ma.pct !== undefined && ma.pct !== '' && Number.isFinite(Number(ma.pct));
-        const pct = hasExplicitPct
-          ? Math.max(0, Math.min(100, Number(ma.pct)))
-          : (totalRecorded > 0 ? (H / totalRecorded) * 100 : null);
-        return { H, I, S, A, totalRecorded, pct, isManual: true };
+        if (totalRecorded > 0 || hasExplicitPct) {
+          const pct = hasExplicitPct
+            ? Math.max(0, Math.min(100, Number(ma.pct)))
+            : (H / totalRecorded) * 100;
+          return { H, I, S, A, totalRecorded, pct, isManual: true };
+        }
       }
       const [startY, endY] = academicYear.split('/').map(Number);
       const minDate = semester === 'Ganjil' ? `${startY}-07-01` : `${endY}-01-01`;
       const maxDate = semester === 'Ganjil' ? `${startY}-12-31` : `${endY}-06-30`;
       let H = 0, I = 0, S = 0, A = 0;
       const tglMasuk = student.tglMasuk || '2026-01-01';
-      Object.entries(student.attendance || {}).forEach(([dt, status]) => {
-        if (dt < tglMasuk || dt < minDate || dt > maxDate) return;
+      Object.entries(student.attendance || {}).forEach(([rawDt, rawStatus]) => {
+        const dt = normalizeAttDateKey(rawDt);
+        const status = String(rawStatus || '').trim().toUpperCase();
+        if (!dt || dt < tglMasuk || dt < minDate || dt > maxDate) return;
         if (status === 'H') H++;
         else if (status === 'I') I++;
         else if (status === 'S') S++;
@@ -6207,7 +6229,7 @@ function printBatchCards(){
                 <tr>
                   <td>2. Izin</td>
                   <td class="text-center font-bold">${att.I} hari</td>
-                  ${!isIndoOnly ? `<td class="font-arabic text-right" dir="rtl">بغير عذر (إذن)</td>` : ''}
+                  ${!isIndoOnly ? `<td class="font-arabic text-right" dir="rtl">بعذر (إذن)</td>` : ''}
                 </tr>
                 <tr>
                   <td>3. Tanpa Keterangan (Alpa)</td>
