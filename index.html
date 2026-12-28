@@ -1291,7 +1291,7 @@ footer{background:var(--mdt-navy)!important}
             students: []
           };
         }
-        const obj = { ...s, attendance: {}, attendanceUpdatedAt: (s.attendanceUpdatedAt && typeof s.attendanceUpdatedAt === 'object') ? { ...s.attendanceUpdatedAt } : {}, meta: {}, examLogs: [], rapor: {} };
+        const obj = { ...s, tglMasuk: normalizeAttDateKey(s.tglMasuk) || s.tglMasuk || '2026-07-13', attendance: {}, attendanceUpdatedAt: (s.attendanceUpdatedAt && typeof s.attendanceUpdatedAt === 'object') ? { ...s.attendanceUpdatedAt } : {}, meta: {}, examLogs: [], rapor: {} };
         rebuilt[s.classKey].students.push(obj);
         map[s.id] = obj;
       });
@@ -2266,8 +2266,19 @@ footer{background:var(--mdt-navy)!important}
       if (!s) return '';
       const isoMatch = s.match(/^(\d{4}-\d{2}-\d{2})/);
       if (isoMatch) return isoMatch[1];
-      const dmyMatch = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
-      if (dmyMatch) return `${dmyMatch[3]}-${String(dmyMatch[2]).padStart(2, '0')}-${String(dmyMatch[1]).padStart(2, '0')}`;
+      const slashMatch = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+      if (slashMatch) {
+        const a = Number(slashMatch[1]);
+        const b = Number(slashMatch[2]);
+        const y = slashMatch[3];
+        // Deteksi otomatis M/D/YYYY (mis. "7/13/2026" dari Google Sheets) vs D/M/YYYY ("13/07/2026")
+        const isMDY = (b > 12 && a <= 12);
+        const month = isMDY ? a : b;
+        const day = isMDY ? b : a;
+        if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+          return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        }
+      }
       const parsed = new Date(s);
       if (!Number.isNaN(parsed.getTime())) {
         return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
@@ -2296,7 +2307,7 @@ footer{background:var(--mdt-navy)!important}
       const minDate = semester === 'Ganjil' ? `${startY}-07-01` : `${endY}-01-01`;
       const maxDate = semester === 'Ganjil' ? `${startY}-12-31` : `${endY}-06-30`;
       let H = 0, I = 0, S = 0, A = 0;
-      const tglMasuk = student.tglMasuk || '2026-01-01';
+      const tglMasuk = normalizeAttDateKey(student.tglMasuk || '2026-01-01') || '2026-01-01';
       Object.entries(student.attendance || {}).forEach(([rawDt, rawStatus]) => {
         const dt = normalizeAttDateKey(rawDt);
         const status = String(rawStatus || '').trim().toUpperCase();
@@ -2314,8 +2325,10 @@ footer{background:var(--mdt-navy)!important}
     // Hitung statistik absensi santri (mendukung santri baru masuk tengah semester tanpa merugikan persentase)
     function getStudentAttendanceStats(student, filterPrefix = null) {
       let H = 0, I = 0, S = 0, A = 0;
-      const tglMasuk = student.tglMasuk || '2026-01-01';
-      Object.entries(student.attendance || {}).forEach(([dt, status]) => {
+      const tglMasuk = normalizeAttDateKey(student.tglMasuk || '2026-01-01') || '2026-01-01';
+      Object.entries(student.attendance || {}).forEach(([rawDt, rawStatus]) => {
+        const dt = normalizeAttDateKey(rawDt);
+        const status = String(rawStatus || '').trim().toUpperCase();
         if (filterPrefix && !dt.startsWith(filterPrefix)) return;
         if (dt < tglMasuk) return; // Abaikan tanggal sebelum santri baru mendaftar
         if (status === 'H') H++;
@@ -2346,7 +2359,7 @@ footer{background:var(--mdt-navy)!important}
       const activeDatesSet = new Set();
 
       cls.students.forEach(st => {
-        const tglMasuk = st.tglMasuk || '2026-01-01';
+        const tglMasuk = normalizeAttDateKey(st.tglMasuk || '2026-01-01') || '2026-01-01';
         Object.entries(st.attendance || {}).forEach(([dt, val]) => {
           if (filterPrefix && !dt.startsWith(filterPrefix)) return;
           if (dt < tglMasuk) return;
@@ -3610,7 +3623,7 @@ footer{background:var(--mdt-navy)!important}
     function markAllPresentAbsensi() {
       const now = Date.now();
       appData[state.absensiClass].students.forEach(st => {
-        if ((st.tglMasuk || '2026-01-01') <= state.absensiDate) {
+        if ((normalizeAttDateKey(st.tglMasuk || '2026-01-01') || '2026-01-01') <= state.absensiDate) {
           setAttendanceRecordWithTs(st, state.absensiDate, 'H', now);
         }
       });
