@@ -2424,16 +2424,30 @@ footer{background:var(--mdt-navy)!important}
           }
         });
         const avg = countActive > 0 ? (sum / countActive) : 0;
+        const att = getStudentSemesterAttendanceStats(st, state.academicYear, state.semester);
+        const hasAtt = att && att.pct !== null && Number.isFinite(att.pct);
+        const attPct = hasAtt ? att.pct : null;
+        // Bobot ranking: 90% rata-rata nilai akademik + 10% persentase kehadiran (jika data absen tersedia)
+        const finalScore = countActive > 0
+          ? (hasAtt ? (avg * 0.90) + (attPct * 0.10) : avg)
+          : 0;
         return {
           studentId: st.id,
           sum,
           countActive,
-          avg
+          avg,
+          attPct,
+          finalScore,
+          hasAtt
         };
       });
 
-      // Urutkan berdasarkan Jumlah Nilai tertinggi lalu Rata-rata
-      const sorted = [...summaries].sort((a, b) => (b.sum !== a.sum) ? b.sum - a.sum : b.avg - a.avg);
+      // Urutkan berdasarkan Skor Akhir (90% akademik + 10% kehadiran), lalu Jumlah Nilai, lalu % Kehadiran
+      const sorted = [...summaries].sort((a, b) => {
+        if (Math.abs(b.finalScore - a.finalScore) > 1e-9) return b.finalScore - a.finalScore;
+        if (b.sum !== a.sum) return b.sum - a.sum;
+        return (b.attPct || 0) - (a.attPct || 0);
+      });
       const rankMap = {};
       sorted.forEach((item, idx) => {
         rankMap[item.studentId] = {
@@ -3275,9 +3289,120 @@ footer{background:var(--mdt-navy)!important}
             </div>
           </div>
         </div>
+
+        <!-- MODUL ABSEN WAJAH (FACE RECOGNITION) -->
+        <div id="face-recognition-card" class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-800 uppercase">Beta • Lokal di Browser</span>
+              <h3 class="text-base font-extrabold text-slate-900 mt-1 flex items-center gap-2">
+                <i data-lucide="scan-face" class="w-5 h-5 text-indigo-700"></i>
+                Absen Wajah (Face Recognition)
+              </h3>
+              <p class="text-[11px] text-slate-500 mt-0.5">Memindai wajah langsung di perangkat tanpa API berbayar. Hanya menyimpan vektor numerik (128 angka), bukan foto mentah.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="face-status-badge" class="px-3 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
+                ${faceModelsLoaded ? 'Model Siap' : 'Model Belum Dimuat'}
+              </span>
+              <span class="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800">
+                ${Object.keys(faceDescriptors).length} Wajah Terdaftar
+              </span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Kolom Kamera Scan Wajah -->
+            <div class="lg:col-span-7 space-y-3">
+              <div class="relative rounded-2xl overflow-hidden bg-slate-900 aspect-video flex items-center justify-center border border-slate-200">
+                <video id="face-video" autoplay muted playsinline class="w-full h-full object-cover"></video>
+                <canvas id="face-overlay" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+                <div id="face-camera-placeholder" class="${faceRunning ? 'hidden' : 'flex'} absolute inset-0 flex-col items-center justify-center text-slate-300 gap-2 p-4 text-center">
+                  <i data-lucide="camera" class="w-10 h-10 opacity-70"></i>
+                  <span class="text-xs font-bold">Klik &ldquo;Mulai Absen Wajah&rdquo; untuk mengaktifkan kamera</span>
+                  <span class="text-[10px] text-slate-400">Unduhan awal model AI ±6–10 MB (butuh internet saat pertama kali)</span>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="startFaceAttendance()" class="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer">
+                  <i data-lucide="play" class="w-4 h-4"></i> Mulai Absen Wajah
+                </button>
+                <button type="button" onclick="stopFaceAttendance()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer">
+                  <i data-lucide="square" class="w-4 h-4"></i> Stop Kamera
+                </button>
+                <div class="flex items-center gap-2 ml-auto text-[11px] font-bold text-slate-600">
+                  <label for="face-threshold">Ketelitian:</label>
+                  <input id="face-threshold" type="range" min="0.38" max="0.55" step="0.01" value="${faceThreshold}" oninput="faceThreshold = Number(this.value); document.getElementById('face-threshold-val').textContent = faceThreshold.toFixed(2);" class="w-24 accent-indigo-700" />
+                  <span id="face-threshold-val" class="font-mono text-indigo-800">${faceThreshold.toFixed(2)}</span>
+                </div>
+              </div>
+              <div id="face-last-match" class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                Status: Menunggu aktivasi kamera wajah.
+              </div>
+            </div>
+
+            <!-- Kolom Registrasi Wajah Santri -->
+            <div class="lg:col-span-5 space-y-3 bg-slate-50 rounded-2xl border border-slate-200 p-4">
+              <div class="text-xs font-extrabold uppercase text-slate-700 flex items-center gap-1.5">
+                <i data-lucide="user-plus" class="w-4 h-4 text-emerald-700"></i>
+                Registrasi Wajah Santri
+              </div>
+              <p class="text-[10px] text-slate-500">Pastikan izin wali santri/pengurus sudah diperoleh. Gunakan pencahayaan cukup menghadap lurus ke kamera.</p>
+
+              <div class="space-y-2">
+                <div>
+                  <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Pilih Kelas</label>
+                  <select id="face-reg-class" onchange="faceRegClass = this.value; populateFaceStudentSelect();" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold">
+                    ${Object.keys(appData).map(k => `<option value="${k}" ${faceRegClass === k ? 'selected' : ''}>${k}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Pilih Santri</label>
+                  <select id="face-reg-student" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold">
+                    ${(appData[faceRegClass]?.students || []).map(st => `<option value="${st.id}">${st.no}. ${st.name}${faceDescriptors[st.id] ? ' ✓' : ''}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button type="button" onclick="enrollFaceFromCamera()" class="py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold cursor-pointer flex items-center justify-center gap-1.5">
+                  <i data-lucide="aperture" class="w-4 h-4"></i> Rekam dari Kamera
+                </button>
+                <label class="py-2 px-3 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs font-extrabold cursor-pointer flex items-center justify-center gap-1.5">
+                  <i data-lucide="upload" class="w-4 h-4"></i> Upload Foto
+                  <input type="file" accept="image/*" class="hidden" onchange="enrollFaceFromFile(event)" />
+                </label>
+              </div>
+
+              <div class="flex items-center gap-2 pt-2 border-t border-slate-200">
+                <button type="button" onclick="exportFaceDescriptorsJSON()" class="flex-1 py-1.5 px-2.5 rounded-lg bg-white border border-slate-300 text-[11px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer">Export Data Wajah</button>
+                <label class="flex-1 py-1.5 px-2.5 rounded-lg bg-white border border-slate-300 text-[11px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer text-center">
+                  Import Data Wajah
+                  <input type="file" accept="application/json" class="hidden" onchange="importFaceDescriptorsJSON(event)" />
+                </label>
+              </div>
+
+              <div class="max-h-36 overflow-y-auto divide-y divide-slate-200 bg-white rounded-xl border border-slate-200">
+                ${Object.keys(faceDescriptors).length === 0
+                  ? `<div class="p-3 text-center text-[11px] text-slate-400">Belum ada wajah terdaftar.</div>`
+                  : Object.entries(faceDescriptors).map(([sid, rec]) => `
+                    <div class="px-3 py-1.5 flex items-center justify-between text-[11px]">
+                      <div class="truncate pr-2">
+                        <span class="font-bold text-slate-800">${rec.name || sid}</span>
+                        <span class="text-[10px] text-slate-400">(${rec.classKey || '-'})</span>
+                      </div>
+                      <button type="button" onclick="deleteFaceDescriptor('${sid}')" class="text-rose-600 font-bold hover:underline cursor-pointer shrink-0">Hapus</button>
+                    </div>
+                  `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
       `;
 
       if (state.cameraActive) startQrCameraStream();
+      if (faceRunning && faceStream) reattachFaceVideoStream();
     }
 
     function handleManualScanSubmit(e) {
@@ -3287,6 +3412,308 @@ footer{background:var(--mdt-navy)!important}
       const val = inp.value.trim();
       inp.value = '';
       processScanEvent(val, 'Barcode/NIS');
+    }
+
+    // =========================================================================
+    // MODUL ABSEN WAJAH (FACE RECOGNITION - @vladmandic/face-api)
+    // =========================================================================
+    const FACE_STORAGE_KEY = 'simadin_face_descriptors_v1';
+    const FACE_MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+    const FACE_SCRIPT_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js';
+    let faceDescriptors = (() => {
+      try { return JSON.parse(localStorage.getItem(FACE_STORAGE_KEY) || '{}') || {}; }
+      catch (e) { return {}; }
+    })();
+    let faceModelsLoaded = false;
+    let faceLoadingPromise = null;
+    let faceStream = null;
+    let faceInterval = null;
+    let faceRunning = false;
+    let faceThreshold = 0.45;
+    let faceRegClass = Object.keys(appData || {})[0] || 'ISTIDAD';
+    const faceCooldownMap = {};
+
+    function saveFaceDescriptors() {
+      try { localStorage.setItem(FACE_STORAGE_KEY, JSON.stringify(faceDescriptors)); } catch (e) {}
+    }
+
+    function setFaceStatus(msg, tone = 'slate') {
+      const badge = document.getElementById('face-status-badge');
+      const info = document.getElementById('face-last-match');
+      if (badge) {
+        badge.textContent = msg.slice(0, 32);
+        badge.className = 'px-3 py-1 rounded-full text-[11px] font-bold ' + (
+          tone === 'ok' ? 'bg-emerald-100 text-emerald-800' :
+          tone === 'warn' ? 'bg-amber-100 text-amber-800' :
+          tone === 'err' ? 'bg-rose-100 text-rose-800' :
+          'bg-slate-100 text-slate-700'
+        );
+      }
+      if (info) info.textContent = 'Status: ' + msg;
+    }
+
+    function loadFaceApiScript() {
+      if (window.faceapi) return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = FACE_SCRIPT_URL;
+        s.async = true;
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error('Gagal memuat library face-api.js. Periksa koneksi internet.'));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function ensureFaceModelsLoaded() {
+      if (faceModelsLoaded) return true;
+      if (faceLoadingPromise) return faceLoadingPromise;
+      faceLoadingPromise = (async () => {
+        setFaceStatus('Memuat library & model AI wajah...', 'warn');
+        await loadFaceApiScript();
+        await Promise.all([
+          faceapi.nets.tinyFaceDetector.loadFromUri(FACE_MODEL_URL),
+          faceapi.nets.faceLandmark68TinyNet.loadFromUri(FACE_MODEL_URL),
+          faceapi.nets.faceRecognitionNet.loadFromUri(FACE_MODEL_URL)
+        ]);
+        faceModelsLoaded = true;
+        setFaceStatus('Model Wajah Siap', 'ok');
+        return true;
+      })().catch(err => {
+        faceLoadingPromise = null;
+        setFaceStatus(err.message || 'Gagal memuat model wajah', 'err');
+        throw err;
+      });
+      return faceLoadingPromise;
+    }
+
+    function populateFaceStudentSelect() {
+      const sel = document.getElementById('face-reg-student');
+      if (!sel) return;
+      const list = appData[faceRegClass]?.students || [];
+      sel.innerHTML = list.map(st => `<option value="${st.id}">${st.no}. ${st.name}${faceDescriptors[st.id] ? ' ✓' : ''}</option>`).join('');
+    }
+
+    function reattachFaceVideoStream() {
+      const video = document.getElementById('face-video');
+      const ph = document.getElementById('face-camera-placeholder');
+      if (video && faceStream) {
+        video.srcObject = faceStream;
+        video.play().catch(() => {});
+      }
+      if (ph) ph.classList.add('hidden');
+    }
+
+    async function ensureFaceCameraStream() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('Browser ini tidak mendukung akses kamera.');
+      }
+      if (!faceStream) {
+        faceStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+      }
+      reattachFaceVideoStream();
+      return document.getElementById('face-video');
+    }
+
+    function computeEuclideanDistance(a, b) {
+      if (!a || !b || a.length !== b.length) return 999;
+      let sum = 0;
+      for (let i = 0; i < a.length; i++) {
+        const d = a[i] - b[i];
+        sum += d * d;
+      }
+      return Math.sqrt(sum);
+    }
+
+    function findBestFaceMatch(queryDesc) {
+      let best = null;
+      let bestDist = Infinity;
+      Object.entries(faceDescriptors).forEach(([sid, rec]) => {
+        if (!rec || !Array.isArray(rec.descriptor)) return;
+        const dist = computeEuclideanDistance(queryDesc, rec.descriptor);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = { id: sid, name: rec.name || sid, classKey: rec.classKey || '', distance: dist };
+        }
+      });
+      if (best && best.distance <= faceThreshold) return best;
+      return best ? { ...best, unmatched: true } : null;
+    }
+
+    async function startFaceAttendance() {
+      try {
+        await ensureFaceModelsLoaded();
+        await ensureFaceCameraStream();
+        if (faceInterval) clearInterval(faceInterval);
+        faceRunning = true;
+        setFaceStatus('Kamera aktif — menghadapkan wajah ke kamera...', 'ok');
+
+        const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 });
+        let busy = false;
+        faceInterval = setInterval(async () => {
+          if (!faceRunning || busy) return;
+          const video = document.getElementById('face-video');
+          const canvas = document.getElementById('face-overlay');
+          if (!video || !canvas || video.readyState < 2) return;
+          busy = true;
+          try {
+            const dims = { width: video.clientWidth || video.videoWidth, height: video.clientHeight || video.videoHeight };
+            canvas.width = dims.width;
+            canvas.height = dims.height;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const detections = await faceapi.detectAllFaces(video, opts).withFaceLandmarks(true).withFaceDescriptors();
+            const resized = faceapi.resizeResults(detections, dims);
+            resized.forEach(det => {
+              const box = det.detection.box;
+              const match = findBestFaceMatch(det.descriptor);
+              const isOk = match && !match.unmatched;
+              ctx.strokeStyle = isOk ? '#10b981' : '#f59e0b';
+              ctx.lineWidth = 3;
+              ctx.strokeRect(box.x, box.y, box.width, box.height);
+              ctx.fillStyle = isOk ? '#065f46' : '#92400e';
+              const label = isOk
+                ? `${match.name} (${match.distance.toFixed(2)})`
+                : match
+                ? `Tidak cocok (${match.distance.toFixed(2)})`
+                : 'Belum terdaftar';
+              ctx.font = 'bold 12px sans-serif';
+              ctx.fillRect(box.x, Math.max(0, box.y - 20), Math.max(120, ctx.measureText(label).width + 12), 20);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillText(label, box.x + 6, Math.max(14, box.y - 6));
+
+              if (isOk) {
+                const now = Date.now();
+                const last = faceCooldownMap[match.id] || 0;
+                if (now - last > 8000) {
+                  faceCooldownMap[match.id] = now;
+                  setFaceStatus(`Terdeteksi: ${match.name} (skor jarak ${match.distance.toFixed(2)})`, 'ok');
+                  processScanEvent(match.id, 'Wajah (Face ID)');
+                }
+              }
+            });
+          } catch (e) {
+            console.warn('Face detect tick:', e);
+          } finally {
+            busy = false;
+          }
+        }, 700);
+      } catch (err) {
+        showToast(err.message || 'Gagal memulai absen wajah.', 'error');
+      }
+    }
+
+    function stopFaceAttendance() {
+      faceRunning = false;
+      if (faceInterval) { clearInterval(faceInterval); faceInterval = null; }
+      if (faceStream) {
+        faceStream.getTracks().forEach(t => t.stop());
+        faceStream = null;
+      }
+      const video = document.getElementById('face-video');
+      const canvas = document.getElementById('face-overlay');
+      const ph = document.getElementById('face-camera-placeholder');
+      if (video) video.srcObject = null;
+      if (canvas) { const ctx = canvas.getContext('2d'); if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height); }
+      if (ph) ph.classList.remove('hidden');
+      setFaceStatus('Kamera wajah dimatikan.', 'slate');
+    }
+
+    async function saveEnrolledDescriptor(studentId, descriptor) {
+      const clsKey = document.getElementById('face-reg-class')?.value || faceRegClass;
+      const st = (appData[clsKey]?.students || []).find(s => s.id === studentId);
+      if (!st) throw new Error('Data santri tidak ditemukan.');
+      faceDescriptors[studentId] = {
+        name: st.name,
+        classKey: clsKey,
+        descriptor: Array.from(descriptor),
+        updatedAt: Date.now()
+      };
+      saveFaceDescriptors();
+      setFaceStatus(`Wajah ${st.name} berhasil didaftarkan!`, 'ok');
+      showToast(`Wajah ${st.name} berhasil didaftarkan.`, 'success');
+      renderScannerView();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function enrollFaceFromCamera() {
+      const sid = document.getElementById('face-reg-student')?.value;
+      if (!sid) { showToast('Pilih santri terlebih dahulu.', 'warning'); return; }
+      try {
+        await ensureFaceModelsLoaded();
+        const video = await ensureFaceCameraStream();
+        await new Promise(r => setTimeout(r, 350));
+        const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+        const det = await faceapi.detectSingleFace(video, opts).withFaceLandmarks(true).withFaceDescriptor();
+        if (!det) {
+          showToast('Wajah tidak terdeteksi. Pastikan wajah menghadap kamera dengan cahaya cukup.', 'warning');
+          return;
+        }
+        await saveEnrolledDescriptor(sid, det.descriptor);
+      } catch (err) {
+        showToast(err.message || 'Gagal merekam wajah.', 'error');
+      }
+    }
+
+    async function enrollFaceFromFile(e) {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      const sid = document.getElementById('face-reg-student')?.value;
+      if (!sid) { showToast('Pilih santri terlebih dahulu.', 'warning'); return; }
+      try {
+        await ensureFaceModelsLoaded();
+        const img = await faceapi.bufferToImage(file);
+        const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 });
+        const det = await faceapi.detectSingleFace(img, opts).withFaceLandmarks(true).withFaceDescriptor();
+        if (!det) {
+          showToast('Wajah tidak terdeteksi pada foto tersebut. Coba foto yang lebih jelas.', 'warning');
+          return;
+        }
+        await saveEnrolledDescriptor(sid, det.descriptor);
+      } catch (err) {
+        showToast(err.message || 'Gagal memproses foto wajah.', 'error');
+      }
+    }
+
+    function deleteFaceDescriptor(sid) {
+      if (!faceDescriptors[sid]) return;
+      delete faceDescriptors[sid];
+      saveFaceDescriptors();
+      showToast('Data wajah santri dihapus.', 'success');
+      renderScannerView();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function exportFaceDescriptorsJSON() {
+      const blob = new Blob([JSON.stringify(faceDescriptors, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'DATA_WAJAH_SANTRI_SIMADIN.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importFaceDescriptorsJSON(e) {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!parsed || typeof parsed !== 'object') throw new Error('Format JSON tidak valid.');
+          faceDescriptors = { ...faceDescriptors, ...parsed };
+          saveFaceDescriptors();
+          showToast(`Berhasil mengimpor ${Object.keys(parsed).length} data wajah.`, 'success');
+          renderScannerView();
+          if (window.lucide) lucide.createIcons();
+        } catch (err) {
+          showToast('Gagal mengimpor file data wajah.', 'error');
+        }
+      };
+      reader.readAsText(file);
     }
 
     async function toggleWebNFC() {
